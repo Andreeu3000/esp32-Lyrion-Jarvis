@@ -1,0 +1,63 @@
+name: Train Lyrion-Jarvis from scratch
+on:
+  workflow_dispatch:
+    inputs:
+      pretrain_steps:
+        description: "Pasos de preentrenamiento (CPU)"
+        required: true
+        default: "1000"
+      sft_steps:
+        description: "Pasos de ajuste conversacional"
+        required: true
+        default: "300"
+      batch_size:
+        description: "Tamaño de lote"
+        required: true
+        default: "4"
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r training/requirements.txt
+      - name: Generate seed SFT examples
+        run: python training/generate_sft.py
+      - name: Train from random initialization
+        run: |
+          python training/lyrion_jarvis.py train \
+            --pretrain-steps "\${{ inputs.pretrain_steps }}" \
+            --sft-steps "\${{ inputs.sft_steps }}" \
+            --batch-size "\${{ inputs.batch_size }}" \
+            --threads 2
+      - name: Export Q4 model
+        run: python training/lyrion_jarvis.py export
+      - name: Validate header and flash partition size
+        run: |
+          python - <<'PY'
+          import pathlib,struct
+          p=pathlib.Path("output/lyrion-jarvis-q4.bin"); b=p.read_bytes()
+          h=struct.unpack("<12I2f2I",b[:64])
+          assert h[0]==0x424F534F and h[1]==1 and h[-1]==len(b)
+          assert len(b)<=8*1024*1024, f"Excede partición: {len(b)} bytes"
+          print(f"OK: {len(b):,} bytes; vocab={h[2]}; layers={h[5]}; context={h[8]}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lyrion-jarvis-q4
+          path: |
+            output/lyrion-jarvis-q4.bin
+            output/tokenizer.json
+            output/model.pt
+          if-no-files-found: error
+          retention-days: 30

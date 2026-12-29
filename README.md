@@ -59,6 +59,8 @@ python training/finetune_lyrion_x.py \
 
 El script imprime la pérdida de validación base y la mejor pérdida posterior. Una pérdida menor no demuestra por sí sola que el diálogo sea mejor: antes de publicar el binario también hay que comparar respuestas reales con un conjunto de pruebas fijo en el runtime C++.
 
+Tras integrar esta rama en `main`, el workflow **Train Lyrion-Jarvis conversational model** descarga y verifica el checkpoint original, ejecuta el ajuste y publica `lyrion-jarvis-conversational-candidate`. El workflow **Build Lyrion-Jarvis firmware** compila el sketch usando `partitions.csv` del proyecto.
+
 **El dataset actual es una primera versión curada, no un corpus masivo.** El ajuste puede mejorar el estilo, pero no aumenta la capacidad fundamental del modelo ni garantiza razonamiento avanzado. Si la validación o las pruebas de conversación empeoran, no se debe instalar el nuevo binario.
 
 ## Optimización de inferencia ESP32-S3

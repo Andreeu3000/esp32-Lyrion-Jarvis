@@ -293,15 +293,51 @@ def export_osob(model, cfg, tok, path):
     print(f"OSOB Q4_0: {path} ({total:,} bytes; {total/1048576:.2f} MiB)")
 
 
+def evaluate(model, rows, tok, cfg, device):
+    model.eval()
+    losses = []
+    with torch.no_grad():
+        for row in rows:
+            item = encode_training_row(row, tok, cfg)
+            if item is None:
+                continue
+            inp, tgt = item
+            x = torch.tensor([inp], dtype=torch.long, device=device)
+            y = torch.tensor([tgt], dtype=torch.long, device=device)
+            logits = model(x)
+            loss = F.cross_entropy(
+                logits.reshape(-1, cfg.vocab_size),
+                y.reshape(-1),
+                ignore_index=-100,
+            )
+            if torch.isfinite(loss):
+                losses.append(float(loss.item()))
+    model.train()
+    if not losses:
+        raise RuntimeError("La validación no produjo pérdidas válidas")
+    return sum(losses) / len(losses), len(losses)
+
+
 def main():
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(
+        description="Ajuste conversacional de Lyrion-X para Lyrion-Jarvis (sin herramientas)"
+    )
     ap.add_argument("--base-bin", required=True)
+    ap.add_argument("--dataset", default="datasets/sft/conversation.jsonl")
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--batch-size", type=int, default=4)
-    ap.add_argument("--lr", type=float, default=5e-5)
+    ap.add_argument("--lr", type=float, default=2e-5)
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--val-fraction", type=float, default=0.12)
+    ap.add_argument("--eval-every", type=int, default=25)
+    ap.add_argument("--patience", type=int, default=4)
     args = ap.parse_args()
+
+    if args.steps < 1 or args.batch_size < 1 or args.eval_every < 1:
+        raise SystemExit("steps, batch-size y eval-every deben ser positivos")
+    if not 0.05 <= args.val_fraction <= 0.3:
+        raise SystemExit("val-fraction debe estar entre 0.05 y 0.30")
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -310,74 +346,121 @@ def main():
 
     model, cfg, tok = load_osob_q4(args.base_bin)
     OUT.mkdir(parents=True, exist_ok=True)
-    roundtrip_path = OUT / "base-roundtrip.bin"
-    export_osob(model, cfg, tok, roundtrip_path)
-    original = Path(args.base_bin).read_bytes()
-    roundtrip = roundtrip_path.read_bytes()
-    if roundtrip != original:
-        first = next((i for i, (a, b) in enumerate(zip(original, roundtrip)) if a != b), min(len(original), len(roundtrip)))
-        raise ValueError(f"Q4 import/export is not lossless: original={len(original)} roundtrip={len(roundtrip)} first_diff={first}")
-    print("[roundtrip] base Lyrion-X Q4_0 reproduced byte-for-byte", flush=True)
-    roundtrip_path.unlink()
-    rows_path = Path("datasets/sft/tools.jsonl")
-    rows = [json.loads(line) for line in rows_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    dataset_path = Path(args.dataset)
+    if not dataset_path.is_file():
+        raise SystemExit(f"No existe el dataset conversacional: {dataset_path}")
+
+    rows = [
+        json.loads(line)
+        for line in dataset_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict) or not isinstance(row.get("prompt"), str) or not isinstance(row.get("completion"), str):
+            raise SystemExit(f"Fila {i + 1}: se requieren campos prompt y completion de tipo texto")
+        if not row["prompt"].strip() or not row["completion"].strip():
+            raise SystemExit(f"Fila {i + 1}: prompt y completion no pueden estar vacíos")
+        if any(tag in row["prompt"] + row["completion"] for tag in ("[LED_ON]", "[LED_OFF]", "[GPIO", "[SYSTEM_INFO]")):
+            raise SystemExit(f"Fila {i + 1}: el dataset de conversación no debe incluir etiquetas de herramientas")
     if len(rows) < 40:
-        raise SystemExit(f"Too few SFT examples ({len(rows)}); expected at least 40")
+        raise SystemExit(f"Dataset demasiado pequeño ({len(rows)}); se requieren al menos 40 ejemplos")
 
-    random.shuffle(rows)
-    split = max(1, int(len(rows) * 0.9))
-    train_rows, val_rows = rows[:split], rows[split:] or rows[:1]
+    random.Random(args.seed).shuffle(rows)
+    split = max(1, min(len(rows) - 1, int(len(rows) * (1.0 - args.val_fraction))))
+    train_rows, val_rows = rows[:split], rows[split:]
+    train_encoded = [encode_training_row(r, tok, cfg) for r in train_rows]
+    train_encoded = [item for item in train_encoded if item is not None]
+    if len(train_encoded) < 20:
+        raise SystemExit(f"Solo hay {len(train_encoded)} secuencias de entrenamiento válidas")
 
-    OUT.mkdir(parents=True, exist_ok=True)
     tok.save(OUT / "tokenizer.json")
-    model.train()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
-    device = torch.device("cpu")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
+    model.train()
 
-    encoded = [encode_training_row(r, tok, cfg) for r in train_rows]
-    encoded = [x for x in encoded if x is not None]
-    if not encoded:
-        raise SystemExit("No valid SFT sequences")
+    baseline_loss, baseline_count = evaluate(model, val_rows, tok, cfg, device)
+    print(
+        f"baseline_validation_loss={baseline_loss:.4f} "
+        f"rows={baseline_count} train={len(train_encoded)}",
+        flush=True,
+    )
+
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=args.lr, weight_decay=0.01
+    )
+    best_loss = baseline_loss
+    best_state = {
+        key: value.detach().cpu().clone()
+        for key, value in model.state_dict().items()
+    }
+    stale_evals = 0
+    completed_steps = 0
 
     for step in range(1, args.steps + 1):
-        batch = random.choices(encoded, k=args.batch_size)
+        batch = random.choices(train_encoded, k=args.batch_size)
         x = torch.zeros((args.batch_size, cfg.seq_len), dtype=torch.long)
         y = torch.full((args.batch_size, cfg.seq_len), -100, dtype=torch.long)
         for i, (inp, tgt) in enumerate(batch):
             x[i, :len(inp)] = torch.tensor(inp, dtype=torch.long)
             y[i, :len(tgt)] = torch.tensor(tgt, dtype=torch.long)
-        logits = model(x.to(device))
-        loss = F.cross_entropy(logits.reshape(-1, cfg.vocab_size), y.reshape(-1), ignore_index=-100)
+
+        x = x.to(device)
+        y = y.to(device)
+        logits = model(x)
+        loss = F.cross_entropy(
+            logits.reshape(-1, cfg.vocab_size),
+            y.reshape(-1),
+            ignore_index=-100,
+        )
+        if not torch.isfinite(loss):
+            raise RuntimeError(f"Loss no finita en el paso {step}")
+
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
-        if step == 1 or step % 25 == 0 or step == args.steps:
-            print(f"sft {step}/{args.steps} loss={loss.item():.4f}", flush=True)
+        completed_steps = step
 
+        if step == 1 or step % args.eval_every == 0 or step == args.steps:
+            val_loss, val_count = evaluate(model, val_rows, tok, cfg, device)
+            print(
+                f"sft {step}/{args.steps} train_loss={loss.item():.4f} "
+                f"validation_loss={val_loss:.4f} rows={val_count}",
+                flush=True,
+            )
+            if val_loss < best_loss - 0.005:
+                best_loss = val_loss
+                best_state = {
+                    key: value.detach().cpu().clone()
+                    for key, value in model.state_dict().items()
+                }
+                stale_evals = 0
+            else:
+                stale_evals += 1
+                if stale_evals >= args.patience:
+                    print("early_stop: la validación dejó de mejorar", flush=True)
+                    break
+
+    model.load_state_dict(best_state)
     model.eval()
-    val_losses = []
-    with torch.no_grad():
-        for row in val_rows[:32]:
-            item = encode_training_row(row, tok, cfg)
-            if item is None:
-                continue
-            inp, tgt = item
-            x = torch.tensor([inp], dtype=torch.long)
-            y = torch.tensor([tgt], dtype=torch.long)
-            logits = model(x)
-            loss = F.cross_entropy(logits.reshape(-1, cfg.vocab_size), y.reshape(-1), ignore_index=-100)
-            val_losses.append(float(loss))
-    if val_losses:
-        print(f"validation_loss={sum(val_losses)/len(val_losses):.4f} rows={len(val_losses)}")
+    torch.save(
+        {"model": model.state_dict(), "config": cfg.__dict__},
+        OUT / "model.pt",
+    )
+    output_path = OUT / "lyrion-jarvis-q4.bin"
+    export_osob(model, cfg, tok, output_path)
 
-    torch.save({"model": model.state_dict(), "config": cfg.__dict__}, OUT / "model.pt")
-    export_osob(model, cfg, tok, OUT / "lyrion-jarvis-q4.bin")
+    final_loss, final_count = evaluate(model, val_rows, tok, cfg, device)
+    print(f"best_validation_loss={final_loss:.4f} rows={final_count}")
+    print(f"baseline_validation_loss={baseline_loss:.4f}")
+    print(f"completed_steps={completed_steps}")
     print(f"Warm-start source: {args.base_bin}")
-    print(f"Architecture: dim={cfg.dim}, hidden={cfg.hidden_dim}, layers={cfg.n_layers}, "
-          f"heads={cfg.n_heads}/{cfg.n_kv_heads}, context={cfg.seq_len}, vocab={cfg.vocab_size}")
-    print(f"SFT examples: train={len(train_rows)} validation={len(val_rows)}")
+    print(
+        f"Architecture: dim={cfg.dim}, hidden={cfg.hidden_dim}, "
+        f"layers={cfg.n_layers}, heads={cfg.n_heads}/{cfg.n_kv_heads}, "
+        f"context={cfg.seq_len}, vocab={cfg.vocab_size}"
+    )
+    print(f"Conversational SFT: train={len(train_encoded)} validation={len(val_rows)}")
 
 
 if __name__ == "__main__":

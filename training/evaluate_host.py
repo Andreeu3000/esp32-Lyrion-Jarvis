@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--model", required=True)
     ap.add_argument("--exe", required=True)
     ap.add_argument("--tokens", type=int, default=64)
+    ap.add_argument("--temperature", type=float, default=0.15)
     args = ap.parse_args()
 
     valid = 0
@@ -36,7 +37,7 @@ def main():
     for question, expected in CASES:
         prompt = SYSTEM + "Tú: " + question + "\nLyrion:"
         run = subprocess.run(
-            [args.exe, args.model, prompt, str(args.tokens)],
+            [args.exe, args.model, prompt, str(args.tokens), str(args.temperature)],
             check=True, capture_output=True, text=True
         )
         raw = run.stdout.strip()
@@ -52,6 +53,7 @@ def main():
         except Exception:
             print(f"INVALID {question!r}: {raw!r}")
 
+    print(f"temperature={args.temperature:.2f}")
     print(f"RESULT valid_json={valid}/{len(CASES)} expected_intent={correct}/{len(CASES)}")
     if valid == 0:
         raise SystemExit("The exported model produced no valid JSON responses.")

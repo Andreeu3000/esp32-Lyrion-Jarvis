@@ -673,8 +673,6 @@ static int vocab_lookup(const OsoModel* m, const char* str, size_t len) {
     return -1;
 }
 
-static int oso_encode_segment}
-
 static int oso_encode_segment(const OsoModel* m, const char* text, size_t in_len,
                               int* out_tokens, int max_tokens) {
     if (in_len == 0 || max_tokens <= 0) return 0;

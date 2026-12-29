@@ -6,8 +6,9 @@ Asistente offline en español para ESP32-S3 N16R8. Usa el checkpoint conversacio
 
 ## Arquitectura elegida
 
-- **Conversación:** Lyrion-X conserva su prompt nativo \`Tú: ...\nLyrion:\`, temperatura inicial 0.60 y penalización de repetición 1.15.
-- **Herramientas:** un router determinista del firmware detecta intenciones simples y crea llamadas JSON. El modelo no controla GPIO ni genera código ejecutable.
+- **Conversación:** Lyrion-X conserva su formato nativo \`Tú: ...\nLyrion:\`. El perfil inicial usa respuestas cortas (48 tokens), temperatura 0.25 y repetición 1.08.
+- **Herramientas:** el firmware intercepta etiquetas como \`[LED_ON]\` y \`[LED_OFF]\`, y conserva el router determinista para órdenes directas. El modelo nunca ejecuta GPIO por sí mismo ni genera código ejecutable.
+- **Personalización:** las etiquetas, GPIO, valores, habilitación y confirmaciones se editan en \`g_tool_tags[]\` dentro de \`LyrionJarvis.ino\`.
 - **Seguridad:** el firmware vuelve a validar cada herramienta y cada argumento mediante una allowlist.
 - **Inferencia:** motor C++ Q4_0 x Q8_0 del proyecto upstream.
 
@@ -69,9 +70,15 @@ Guía detallada: [docs/LYRION_X_PORT.md](docs/LYRION_X_PORT.md).
 ## Comandos serie
 
 - \`/info\`
-- \`/temp 0.6\` conversación
-- \`/temp 0.0\` generación determinista
-- \`/rep 1.15\`
+- \`/temp 0.25\` perfil recomendado; \`/temp 0.0\` greedy (evita el muestreo top-p).
+- \`/max 48\` longitud máxima por respuesta (rango 8..96).
+- \`/rep 1.08\` penalización de repetición.
+
+### Etiquetas de herramientas
+
+En \`firmware/LyrionJarvis/LyrionJarvis.ino\`, edita \`g_tool_tags[]\` para cambiar el nombre de una etiqueta, acción, GPIO, valor, estado \`enabled\` o respuesta. Ejemplos: \`[LED_ON]\`, \`[LED_OFF]\`, \`[GPIO4_READ]\` y \`[SYSTEM_INFO]\`.
+
+El modelo base no fue ajustado con un dataset de tool-calling, así que no se garantiza que emita la etiqueta correcta. El firmware reconoce etiquetas exactas y valida cada GPIO; el router local sigue siendo el camino fiable para órdenes naturales sencillas.
 
 ## Estructura
 

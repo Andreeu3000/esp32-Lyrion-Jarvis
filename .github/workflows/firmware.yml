@@ -31,14 +31,14 @@ jobs:
         run: arduino-cli lib install "ArduinoJson@7.4.2"
       - name: Install custom 16MB partition layout
         run: |
-          PARTITIONS_DIR="$(find "$HOME/.arduino15/packages/esp32/hardware/esp32/3.2.1" -type d -name partitions -print -quit)"
-          test -n "$PARTITIONS_DIR"
+          PARTITIONS_DIR="$HOME/.arduino15/packages/esp32/hardware/esp32/3.2.1/tools/partitions"
+          test -d "$PARTITIONS_DIR"
           cp firmware/LyrionJarvis/partitions.csv "$PARTITIONS_DIR/lyrion_16mb.csv"
-          echo "PARTITIONS_DIR=$PARTITIONS_DIR"
       - name: Compile ESP32-S3 N16R8
         run: |
           arduino-cli compile \
-            --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=lyrion_16mb" \
+            --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi" \
+            --build-property build.partitions=lyrion_16mb \
             --warnings all \
             --output-dir build \
             firmware/LyrionJarvis

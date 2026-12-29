@@ -87,7 +87,8 @@ jobs:
           python training/evaluate_host.py \
             --model output/lyrion-jarvis-q4.bin \
             --exe /tmp/jarvis-host \
-            --tokens 64 | tee output/evaluation.txt
+            --tokens 64 \
+            --temperature 0.15 | tee output/evaluation.txt
 
       - name: Validate exported model and ESP32 partition size
         run: |

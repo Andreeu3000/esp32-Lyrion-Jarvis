@@ -262,9 +262,22 @@ static void dispatch_tool(const char* tool,int pin,int value,bool has_pin,bool h
     dispatch_json(buf);
 }
 
+// Evita ejecutar etiquetas generadas durante una conversación que no pide acciones.
+static bool user_requests_action(const String& original) {
+    String text=original;
+    text.toLowerCase();
+    const char* verbs[]={"enciende","encender","prende","prender","apaga","apagar",
+        "activa","activar","desactiva","desactivar","abre","abrir","cierra","cerrar",
+        "lee","leer","consulta","consultar","ejecuta","ejecutar","muestra el estado"};
+    for(size_t i=0;i<sizeof(verbs)/sizeof(verbs[0]);i++)
+        if(text.indexOf(verbs[i])>=0) return true;
+    return false;
+}
+
 // Ejecuta como máximo una etiqueta del modelo. dispatch_json vuelve a validar
 // cada acción contra la allowlist, aunque el modelo emita una etiqueta inválida.
-static bool execute_model_tool_tag(const char* output) {
+static bool execute_model_tool_tag(const char* output,const String& user_text) {
+    if(!user_requests_action(user_text)) return false;
     int match=-1;
     int matches=0;
     const size_t count=sizeof(g_tool_tags)/sizeof(g_tool_tags[0]);
@@ -435,6 +448,12 @@ static void handle_local_command(const String& cmd) {
         int v=cmd.substring(5).toInt();
         if(v>=8 && v<=96) { g_max_tokens=v; Serial.printf("[config] max_tokens=%d\n",v); }
         else Serial.println("[config] rango 8..96");
+    } else if(cmd=="/fast") {
+        g_temperature=0.0f; g_max_tokens=32; g_repeat_penalty=1.0f;
+        Serial.println("[config] modo rapido: temp=0 max_tokens=32");
+    } else if(cmd=="/chat") {
+        g_temperature=0.25f; g_max_tokens=48; g_repeat_penalty=1.08f;
+        Serial.println("[config] modo conversacion: temp=0.25 max_tokens=48");
     } else if(cmd=="/info") {
         print_memory_info();
         if(g_model_ready) Serial.printf("dim=%u hidden=%u layers=%u heads=%u/%u seq=%u vocab=%u\n",
@@ -442,7 +461,7 @@ static void handle_local_command(const String& cmd) {
             (unsigned)g_model.cfg.n_layers,(unsigned)g_model.cfg.n_heads,
             (unsigned)g_model.cfg.n_kv_heads,(unsigned)g_model.cfg.seq_len,
             (unsigned)g_model.cfg.vocab_size);
-    } else Serial.println("[comandos] /temp <0..2> | /rep <1..2> | /max <8..96> | /info");
+    } else Serial.println("[comandos] /fast | /chat | /temp <0..2> | /rep <1..2> | /max <8..96> | /info");
 }
 
 void setup() {
@@ -490,7 +509,7 @@ void loop() {
     set_rgb_led(0,0,0);
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");
-    else if(!execute_model_tool_tag(g_output)) dispatch_final_text(g_output);
+    else if(!execute_model_tool_tag(g_output,line)) dispatch_final_text(g_output);
     float elapsed=(millis()-t0)/1000.0f;
     Serial.printf("[tokens=%d | %.2f tok/s | %.1fs | PSRAM libre=%.2f MiB]\n",
       generated,elapsed>0.001f?generated/elapsed:0.0f,elapsed,ESP.getFreePsram()/1048576.0f);

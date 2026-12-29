@@ -1,5 +1,8 @@
 name: Train Lyrion-Jarvis from scratch
 on:
+  push:
+    branches:
+      - feature/train-lyrion-jarvis-from-scratch
   workflow_dispatch:
     inputs:
       pretrain_steps:

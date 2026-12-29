@@ -18,11 +18,30 @@ static size_t g_output_len = 0;
 static bool g_output_overflow = false;
 static bool g_led_state = false;
 static uint8_t g_gpio_modes[49] = {0}; // INPUT por defecto; conserva OUTPUT al leer.
-static int g_max_tokens = 96;
-static float g_temperature = 0.60f;
-static float g_top_p = 0.90f;
-static float g_repeat_penalty = 1.15f;
+// Perfil breve y conservador: menos divagación y menor latencia total por respuesta.
+static int g_max_tokens = 48;
+static float g_temperature = 0.25f;
+static float g_top_p = 0.85f;
+static float g_repeat_penalty = 1.08f;
 static const char* g_assistant_tag = "Lyrion:";
+
+// EDITA esta tabla para añadir o cambiar acciones sin tocar el motor C++.
+// action: 1 = escribir GPIO, 2 = leer GPIO, 3 = información del sistema.
+enum ToolTagAction : uint8_t { TAG_GPIO_WRITE=1, TAG_GPIO_READ=2, TAG_SYSTEM_INFO=3 };
+struct ToolTagConfig {
+    const char* tag;
+    uint8_t action;
+    uint8_t pin;
+    uint8_t value;
+    bool enabled;
+    const char* reply;
+};
+static ToolTagConfig g_tool_tags[] = {
+    {"[LED_ON]",     TAG_GPIO_WRITE, 4, 1, true, "He encendido el LED."},
+    {"[LED_OFF]",    TAG_GPIO_WRITE, 4, 0, true, "He apagado el LED."},
+    {"[GPIO4_READ]", TAG_GPIO_READ,  4, 0, true, "He leído el GPIO 4."},
+    {"[SYSTEM_INFO]",TAG_SYSTEM_INFO,0, 0, true, "Aquí está el estado del sistema."}
+};
 
 /* Conservative default allowlist. Review against your exact board wiring. */
 static bool gpio_allowed(uint8_t pin) {
@@ -243,6 +262,55 @@ static void dispatch_tool(const char* tool,int pin,int value,bool has_pin,bool h
     dispatch_json(buf);
 }
 
+// Ejecuta como máximo una etiqueta del modelo. dispatch_json vuelve a validar
+// cada acción contra la allowlist, aunque el modelo emita una etiqueta inválida.
+static bool execute_model_tool_tag(const char* output) {
+    int match=-1;
+    int matches=0;
+    const size_t count=sizeof(g_tool_tags)/sizeof(g_tool_tags[0]);
+    for(size_t i=0;i<count;i++) {
+        if(g_tool_tags[i].enabled && g_tool_tags[i].tag &&
+           strstr(output,g_tool_tags[i].tag)!=nullptr) {
+            match=(int)i;
+            matches++;
+        }
+    }
+    if(matches==0) return false;
+    if(matches>1) {
+        dispatch_clarify("He detectado varias acciones. Ejecuta una sola acción por respuesta.");
+        return true;
+    }
+    const ToolTagConfig& t=g_tool_tags[match];
+    switch(t.action) {
+        case TAG_GPIO_WRITE: dispatch_tool("gpio.write",t.pin,t.value,true,true); break;
+        case TAG_GPIO_READ: dispatch_tool("gpio.read",t.pin,0,true,false); break;
+        case TAG_SYSTEM_INFO: dispatch_tool("system.info",0,0,false,false); break;
+        default: print_error("unknown_tag_action"); return true;
+    }
+    dispatch_final_text(t.reply ? t.reply : "Acción procesada.");
+    return true;
+}
+
+static String build_prompt(const String& user_text) {
+    String prompt;
+    prompt.reserve(user_text.length()+256);
+    prompt += "Habla en español natural y claro. Responde directo y no inventes. ";
+    prompt += "Si corresponde una acción, responde solo con una etiqueta disponible: ";
+    const size_t count=sizeof(g_tool_tags)/sizeof(g_tool_tags[0]);
+    bool first=true;
+    for(size_t i=0;i<count;i++) {
+        if(!g_tool_tags[i].enabled || !g_tool_tags[i].tag) continue;
+        if(!first) prompt += ", ";
+        prompt += g_tool_tags[i].tag;
+        first=false;
+    }
+    prompt += ". No uses etiquetas si no corresponde.\nTú: ";
+    prompt += user_text;
+    prompt += "\n";
+    prompt += g_assistant_tag;
+    return prompt;
+}
+
 static int parse_gpio_pin(const String& text) {
     const char* markers[]={"gpio","pin"};
     int found=-1;
@@ -363,6 +431,10 @@ static void handle_local_command(const String& cmd) {
         float v=cmd.substring(5).toFloat();
         if(v>=1.0f && v<=2.0f) { g_repeat_penalty=v; Serial.printf("[config] rep=%.2f\n",v); }
         else Serial.println("[config] rango 1.0..2.0");
+    } else if(cmd.startsWith("/max ")) {
+        int v=cmd.substring(5).toInt();
+        if(v>=8 && v<=96) { g_max_tokens=v; Serial.printf("[config] max_tokens=%d\n",v); }
+        else Serial.println("[config] rango 8..96");
     } else if(cmd=="/info") {
         print_memory_info();
         if(g_model_ready) Serial.printf("dim=%u hidden=%u layers=%u heads=%u/%u seq=%u vocab=%u\n",
@@ -370,7 +442,7 @@ static void handle_local_command(const String& cmd) {
             (unsigned)g_model.cfg.n_layers,(unsigned)g_model.cfg.n_heads,
             (unsigned)g_model.cfg.n_kv_heads,(unsigned)g_model.cfg.seq_len,
             (unsigned)g_model.cfg.vocab_size);
-    } else Serial.println("[comandos] /temp <0..2> | /rep <1..2> | /info");
+    } else Serial.println("[comandos] /temp <0..2> | /rep <1..2> | /max <8..96> | /info");
 }
 
 void setup() {
@@ -389,7 +461,7 @@ void setup() {
     g_model.rng_state=seed?seed:123456789ULL;
     set_rgb_led(0,40,0); delay(200); set_rgb_led(0,0,0);
     Serial.println("Listo. Chat local Lyrion-X + herramientas GPIO seguras.");
-    Serial.println("Usa /temp 0.0 para respuestas deterministas o /temp 0.6 para conversar.");
+    Serial.println("Perfil corto: /temp 0.25 | /max 48. Usa /temp 0.0 para greedy.");
 }
 
 void loop() {
@@ -401,7 +473,7 @@ void loop() {
 
     if(route_local_tool(line)) return;
 
-    String prompt="Tú: "+line+"\n"+String(g_assistant_tag);
+    String prompt=build_prompt(line);
 
     g_output_len=0; g_output_overflow=false; g_output[0]='\0';
     OsoGenParams params;
@@ -418,7 +490,7 @@ void loop() {
     set_rgb_led(0,0,0);
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");
-    else dispatch_final_text(g_output);
+    else if(!execute_model_tool_tag(g_output)) dispatch_final_text(g_output);
     float elapsed=(millis()-t0)/1000.0f;
     Serial.printf("[tokens=%d | %.2f tok/s | %.1fs | PSRAM libre=%.2f MiB]\n",
       generated,elapsed>0.001f?generated/elapsed:0.0f,elapsed,ESP.getFreePsram()/1048576.0f);

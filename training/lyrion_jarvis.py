@@ -62,7 +62,7 @@ class ByteBPE:
                 if len(merged.encode("utf-8"))<255 and merged not in known: pair=ab; break
             if pair is None: break
             merged=pair[0]+pair[1]; known.add(merged)
-            entries.append({"text":merged,"score":-float(rank),"type":1})
+            entries.append({"text":merged,"score":float(size-rank),"type":1})
             for seq in seqs:
                 i=0
                 while i<len(seq)-1:
@@ -167,7 +167,7 @@ def train(a):
         batch=random.choices(rows,k=a.batch_size); xx=torch.zeros((a.batch_size,cfg.seq_len),dtype=torch.long); yy=torch.full_like(xx,-100)
         for i,r in enumerate(batch):
             p=tok.encode(r["prompt"]); z=tok.encode(r["completion"]+"\n"); seq=(p+z)[:cfg.seq_len+1]
-            cut=min(len(p),len(seq)-1); inp=seq[:-1]; tgt=[-100]*cut+seq[cut+1:]
+            cut=min(len(p),len(seq)-1); inp=seq[:-1]; tgt=[-100]*max(0,cut-1)+seq[cut:]
             k=min(len(inp),cfg.seq_len); xx[i,:k]=torch.tensor(inp[:k]); yy[i,:k]=torch.tensor(tgt[:k])
         xx=xx.to(device); yy=yy.to(device); loss=F.cross_entropy(model(xx).reshape(-1,cfg.vocab_size),yy.reshape(-1),ignore_index=-100)
         opt.zero_grad(set_to_none=True); loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(),1.0); opt.step(); step+=1

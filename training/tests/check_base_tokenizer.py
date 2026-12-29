@@ -2,8 +2,10 @@
 """Check the Python tokenizer against the exact C++ runtime using Lyrion-X."""
 import struct
 import subprocess
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lyrion_jarvis import ByteBPE
 
 MODEL = Path("models/base/lyrion_x_q4.bin")

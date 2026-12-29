@@ -192,8 +192,6 @@ static String build_prompt(const String& user_text) {
     return prompt;
 }
 
-static void handle_local_command}
-
 static void handle_local_command(const String& cmd) {
     if(cmd.startsWith("/temp ")) {
         float v=cmd.substring(6).toFloat();

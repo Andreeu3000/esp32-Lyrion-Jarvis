@@ -70,6 +70,8 @@ Guía detallada: [docs/LYRION_X_PORT.md](docs/LYRION_X_PORT.md).
 ## Comandos serie
 
 - \`/info\`
+- \`/chat\` perfil conversacional: temperatura 0.25 y máximo 48 tokens.
+- \`/fast\` modo rápido: greedy (temperatura 0) y máximo 32 tokens; reduce el coste de muestreo y la longitud de respuesta.
 - \`/temp 0.25\` perfil recomendado; \`/temp 0.0\` greedy (evita el muestreo top-p).
 - \`/max 48\` longitud máxima por respuesta (rango 8..96).
 - \`/rep 1.08\` penalización de repetición.

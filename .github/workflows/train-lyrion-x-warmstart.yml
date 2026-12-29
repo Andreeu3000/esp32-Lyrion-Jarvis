@@ -51,6 +51,24 @@ jobs:
           print("Lyrion-X base checkpoint verified:", len(b), "bytes")
           PY
 
+      - name: Validate Python training pipeline
+        run: python -m unittest discover -s training/tests -v
+
+      - name: Compile host runtime and tokenizer parity test
+        run: |
+          g++ -O3 -std=c++17 -Ifirmware/LyrionJarvis \
+            training/tests/tokenizer_parity.cpp firmware/LyrionJarvis/lyrion.cpp \
+            -o /tmp/tokenizer-parity
+          g++ -O3 -std=c++17 -Ifirmware/LyrionJarvis \
+            training/tests/jarvis_host.cpp firmware/LyrionJarvis/lyrion.cpp \
+            -o /tmp/jarvis-host
+
+      - name: Verify Python and C++ tokenizer parity on Lyrion-X
+        run: python training/tests/check_base_tokenizer.py
+
+      - name: Smoke-test original Lyrion-X inference before fine-tuning
+        run: python training/tests/check_base_runtime.py
+
       - name: Generate reviewed SFT examples
         run: python training/generate_sft.py
 
@@ -63,15 +81,9 @@ jobs:
             --lr 0.00005 \
             --threads 2
 
-      - name: Compile the actual C++ inference runtime on host
-        run: |
-          g++ -O3 -std=c++17 -Ifirmware/LyrionJarvis \
-            training/tests/jarvis_host.cpp \
-            firmware/LyrionJarvis/lyrion.cpp \
-            -o /tmp/jarvis-host
-
       - name: Evaluate exported Q4 model through C++ runtime
         run: |
+          set -o pipefail
           python training/evaluate_host.py \
             --model output/lyrion-jarvis-q4.bin \
             --exe /tmp/jarvis-host \

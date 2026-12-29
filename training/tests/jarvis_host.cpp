@@ -34,9 +34,9 @@ int main(int argc, char** argv) {
     }
     OsoGenParams params{};
     params.max_tokens = argc >= 4 ? std::atoi(argv[3]) : 64;
-    params.temperature = 0.0f;
+    params.temperature = argc >= 5 ? static_cast<float>(std::atof(argv[4])) : 0.0f;
     params.top_p = 0.90f;
-    params.repeat_penalty = 1.0f;
+    params.repeat_penalty = params.temperature > 0.0f ? 1.15f : 1.0f;
     params.stop_str1 = "Tú:";
     params.stop_str2 = "\n";
     int generated = 0;

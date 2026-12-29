@@ -71,6 +71,10 @@ typedef struct {
     // Tokenizer
     OsoToken* vocab;
     char*     vocab_strings;
+    uint16_t* vocab_hash_slots; // 0xFFFF marks an empty slot
+    uint16_t* special_token_ids;
+    uint32_t  vocab_hash_capacity;
+    uint32_t  special_token_count;
     int       byte_tokens[256];
 
     // Weight pointers (Q4_0 inside raw_blob; F32 norms copied to aligned buffer)

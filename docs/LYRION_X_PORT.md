@@ -78,6 +78,7 @@ Verificar primero que GPIO 4..7 estén libres en el cableado real antes de conec
 ## Estado de validación
 
 Automatizado en GitHub Actions:
+- Compilación del sketch con Arduino CLI y ESP32 core 3.3.6.
 - Cabecera y tamaño del checkpoint.
 - Pruebas Python existentes.
 - Paridad del tokenizer entre Python y C++.

@@ -30,10 +30,27 @@ def fake_q8_activation(x):
     return x + (restored - x).detach()
 
 
+def fake_q4_weight(w):
+    """Straight-through Q4_0 weight quantization, including its stored F16 scale."""
+    shape = w.shape
+    blocks = w.reshape(shape[0], shape[1] // 32, 32)
+    max_index = blocks.abs().argmax(dim=-1, keepdim=True)
+    max_value = torch.gather(blocks, -1, max_index)
+    scale = max_value / -8.0
+    safe_scale = torch.where(scale != 0, scale, torch.ones_like(scale))
+    quant = torch.floor(blocks / safe_scale + 8.5).clamp(0, 15)
+    stored_scale = scale.to(torch.float16).to(torch.float32)
+    restored = (quant - 8.0) * stored_scale
+    restored = restored.reshape(shape)
+    return w + (restored - w).detach()
+
+
 class Q8Linear(torch.nn.Linear):
-    """Q4-weight runtime equivalent: fake-Q8 activations + trainable F32 weights."""
+    """Training equivalent of the ESP32 Q4_0 x Q8_0 matrix multiplication."""
     def forward(self, x):
-        return F.linear(fake_q8_activation(x), self.weight, self.bias)
+        qx = fake_q8_activation(x)
+        qw = fake_q4_weight(self.weight)
+        return F.linear(qx, qw, self.bias)
 
 
 class Q8Block(torch.nn.Module):

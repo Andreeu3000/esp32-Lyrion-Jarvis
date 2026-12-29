@@ -85,9 +85,9 @@ El script \`training/finetune_lyrion_x.py\` es experimental y no se usa para gen
 
 ## Validación pendiente
 
-Automatizado en GitHub Actions: cabecera y tamaño del modelo, pruebas Python, paridad de tokenizer e inferencia base en host.
+Automatizado en GitHub Actions: compilación con Arduino CLI + ESP32 core 3.3.6, cabecera y tamaño del modelo, pruebas Python, paridad de tokenizer e inferencia base en host.
 
-Pendiente en la placa: compilación Arduino IDE, carga de firmware/modelo, latencia real, memoria libre y pruebas eléctricas de GPIO.
+Pendiente en la placa: carga de firmware/modelo, latencia real, memoria libre y pruebas eléctricas de GPIO.
 
 ## Atribución
 

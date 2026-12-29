@@ -269,8 +269,19 @@ void loop() {
     int generated=0;
     set_rgb_led(25,0,40);
     unsigned long t0=millis();
+    oso_perf_reset();
     int status=oso_generate(&g_model,prompt.c_str(),&params,capture_callback,nullptr,&generated);
     set_rgb_led(0,0,0);
+    OsoPerfStats perf;
+    oso_perf_get(&perf);
+    if(perf.forward_calls) {
+        float forward_ms=(float)perf.forward_us/(float)perf.forward_calls/1000.0f;
+        float matmul_ms=(float)perf.matmul_us/(float)perf.forward_calls/1000.0f;
+        float quant_ms=(float)perf.quant_us/(float)perf.forward_calls/1000.0f;
+        float other_ms=forward_ms-matmul_ms-quant_ms;
+        Serial.printf("[perf] forward=%.2f ms/token | matmul=%.2f | quant=%.2f | other=%.2f | matmuls=%u\\n",
+            forward_ms,matmul_ms,quant_ms,other_ms,(unsigned)perf.matmul_calls);
+    }
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");
     else {

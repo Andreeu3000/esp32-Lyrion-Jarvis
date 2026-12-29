@@ -32,7 +32,8 @@ class QuantizationTests(unittest.TestCase):
         packed=lj.q4_row(T())
         self.assertEqual(len(packed),18)
         d=struct.unpack("<e",packed[:2])[0]; vals=[]
-        for b in packed[2:]: vals.extend([((b&15)-8)*d,((b>>4)-8)*d])
+        for b in packed[2:]: vals.append(((b&15)-8)*d)
+        for b in packed[2:]: vals.append(((b>>4)-8)*d)
         self.assertEqual(len(vals),32)
         self.assertLess(max(abs(float(a)-b) for a,b in zip(x,vals)),0.15)
 

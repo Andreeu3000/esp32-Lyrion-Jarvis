@@ -14,7 +14,7 @@ SYSTEM = (
     '{"type":"tool_call","tool":"system.info","args":{}}, '
     '{"type":"clarify","question":"..."}. '
     'GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. '
-    'No inventes resultados.\\n'
+    'No inventes resultados.\n'
 )
 rows = []
 

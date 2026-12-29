@@ -3,6 +3,7 @@ name: Train Lyrion-Jarvis conversational model
 on:
   push:
     branches:
+      - main
       - feature/jarvis-conversation-sft-internal-ram
   pull_request:
     branches:

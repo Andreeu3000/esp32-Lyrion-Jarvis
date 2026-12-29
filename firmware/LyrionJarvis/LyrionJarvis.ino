@@ -20,14 +20,13 @@ static bool g_led_state = false;
 static int g_max_tokens = 96;
 static float g_temperature = 0.15f;
 static float g_top_p = 0.90f;
-static float g_repeat_penalty = 1.10f;
+static float g_repeat_penalty = 1.15f;
 static const char* g_assistant_tag = "Lyrion:";
 
 /* Conservative default allowlist. Review against your exact board wiring. */
 static bool gpio_allowed(uint8_t pin) {
     switch (pin) {
         case 4: case 5: case 6: case 7:
-        case 15: case 16: case 17: case 18: case 21:
             return true;
         default: return false;
     }
@@ -59,7 +58,14 @@ static bool load_model_from_flash() {
     if (esp_partition_read(part,0,&hdr,sizeof(hdr)) != ESP_OK ||
         hdr.magic != OSO_MAGIC || hdr.version != OSO_VERSION ||
         hdr.total_size < sizeof(OsoHeader) || hdr.total_size > part->size) {
-        Serial.println("[INFO] Firmware listo; falta grabar el modelo Q4 compatible.");
+        Serial.println("[ERROR] No hay un binario OSOB Q4 válido en la partición model.");
+        return false;
+    }
+    if (hdr.vocab_size != 2048 || hdr.dim != 288 || hdr.hidden_dim != 896 ||
+        hdr.n_layers != 8 || hdr.n_heads != 6 || hdr.n_kv_heads != 2 ||
+        hdr.seq_len != 256 || hdr.bos_id != 2 || hdr.eos_id != 3 ||
+        hdr.q4_block_size != 32) {
+        Serial.println("[ERROR] Arquitectura incompatible. Se requiere Lyrion-X: dim=288 hidden=896 layers=8 heads=6/2 seq=256 BOS=2 EOS=3.");
         return false;
     }
     uint8_t* blob=(uint8_t*)oso_alloc(hdr.total_size);
@@ -80,15 +86,22 @@ static bool load_model_from_flash() {
         vTaskDelay(1);
     }
     if(!oso_init_from_buffer(&g_model,blob,hdr.total_size)) {
-        oso_free(blob);
-        Serial.println("[ERROR] oso_init_from_buffer fallo.");
+        oso_destroy(&g_model);  // libera también el blob y las asignaciones parciales
+        Serial.println("[ERROR] oso_init_from_buffer fallo; modelo rechazado.");
         return false;
     }
+    bool role_found=false;
     for(uint32_t i=0;i<g_model.cfg.vocab_size;i++) {
         if(g_model.vocab[i].type==4 && strcmp(g_model.vocab[i].text,"Lyrion:")==0) {
             g_assistant_tag="Lyrion:";
+            role_found=true;
             break;
         }
+    }
+    if(!role_found) {
+        oso_destroy(&g_model);
+        Serial.println("[ERROR] El tokenizer no contiene el token especial Lyrion:.");
+        return false;
     }
     Serial.printf("[OK] Modelo: capas=%u dim=%u contexto=%u vocab=%u\n",
         (unsigned)g_model.cfg.n_layers,(unsigned)g_model.cfg.dim,
@@ -126,6 +139,8 @@ static bool has_exact_keys(JsonObjectConst obj,const char* const* keys,size_t co
 static void dispatch_json(const char* raw) {
     JsonDocument doc;
     if(deserializeJson(doc,raw) || !doc.is<JsonObject>()) {
+        Serial.println("[raw] ");
+        Serial.println(raw);
         print_error("invalid_json"); return;
     }
     JsonObjectConst root=doc.as<JsonObjectConst>();
@@ -237,9 +252,13 @@ void loop() {
     if(!line.length()) return;
     if(line.startsWith("/")) { handle_local_command(line); return; }
 
-    String prompt="Sistema: Eres Lyrion-Jarvis. Habla en español. Devuelve un solo objeto JSON compacto en una linea. "
-      "Usa final con text para conversar; tool_call con tool y args solo para gpio.write, gpio.read o system.info; "
-      "usa clarify con question si faltan datos. No inventes resultados.\nTú: "+line+"\n"+String(g_assistant_tag);
+    String prompt="Sistema: Devuelve exactamente un objeto JSON compacto en una sola linea. "
+      "Formatos: {\\"type\\":\\"final\\",\\"text\\":\\"...\\"}, "
+      "{\\"type\\":\\"tool_call\\",\\"tool\\":\\"gpio.write\\",\\"args\\":{\\"pin\\":4,\\"value\\":1}}, "
+      "{\\"type\\":\\"tool_call\\",\\"tool\\":\\"gpio.read\\",\\"args\\":{\\"pin\\":4}}, "
+      "{\\"type\\":\\"tool_call\\",\\"tool\\":\\"system.info\\",\\"args\\":{}}, "
+      "{\\"type\\":\\"clarify\\",\\"question\\":\\"...\\"}. "
+      "GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. No inventes resultados.\\nTú: "+line+"\\n"+String(g_assistant_tag);
 
     g_output_len=0; g_output_overflow=false; g_output[0]='\0';
     OsoGenParams params;

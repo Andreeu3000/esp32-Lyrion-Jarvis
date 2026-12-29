@@ -28,7 +28,7 @@ El ajuste importa los pesos Q4_0 y el tokenizer originales. La exportación cons
 
 ## Entrenamiento conversacional
 
-El dataset inicial está en `datasets/sft/conversation.jsonl`. Cada línea contiene `prompt` y `completion`, con el formato de roles original `Tú:` / `Lyrion:`.
+El dataset inicial de 87 ejemplos, incluidos intercambios de varios turnos, está en `datasets/sft/conversation.jsonl`. Cada línea contiene `prompt` y `completion`, con el formato de roles original `Tú:` / `Lyrion:`.
 
 El script:
 - utiliza únicamente ejemplos conversacionales en español;
@@ -99,6 +99,7 @@ La partición `model` empieza en `0x410000` y mide 8 MiB. No borres toda la flas
 - [x] Validación base/final y parada temprana en el script.
 - [x] Buffers calientes priorizados en SRAM interna.
 - [x] Prompt del firmware orientado a conversación profesional y sin ejecución de herramientas.
+- [x] Memoria breve del último intercambio; `/reset` la borra.
 - [ ] Ejecutar el entrenamiento y revisar pérdidas.
 - [ ] Comparar respuestas base y ajustadas en PC con el runtime C++.
 - [ ] Compilar el sketch y validar en la placa.

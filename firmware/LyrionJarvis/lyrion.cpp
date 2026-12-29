@@ -8,10 +8,21 @@
 #ifdef ARDUINO
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/semphr.h>
 #endif
+
+static OsoPerfStats g_perf_stats = {};
+
+static inline uint64_t oso_now_us() {
+#ifdef ARDUINO
+    return (uint64_t)esp_timer_get_time();
+#else
+    return 0;
+#endif
+}
 
 // ---------------------------------------------------------------------------
 // Memory allocation helpers (PSRAM on ESP32-S3, standard malloc on PC)
@@ -41,6 +52,14 @@ static void* oso_alloc_internal(size_t bytes) {
 
 void oso_free(void* ptr) {
     if (ptr) free(ptr);
+}
+
+void oso_perf_reset(void) {
+    memset(&g_perf_stats, 0, sizeof(g_perf_stats));
+}
+
+void oso_perf_get(OsoPerfStats* out) {
+    if (out) *out = g_perf_stats;
 }
 
 // ---------------------------------------------------------------------------
@@ -207,7 +226,14 @@ static bool ensure_worker_started() {
 
 static void matmul_q4_q8(float* out, const OsoBlockQ4_0* w, const float* x,
                          OsoBlockQ8_0* qx, int in_dim, int out_dim) {
+#ifdef ARDUINO
+    uint64_t quant_start_us = oso_now_us();
+#endif
     quantize_row_q8_0(x, qx, in_dim);
+#ifdef ARDUINO
+    g_perf_stats.quant_us += oso_now_us() - quant_start_us;
+    uint64_t matmul_start_us = oso_now_us();
+#endif
 
 #ifdef ARDUINO
     if (out_dim >= 128 && ensure_worker_started()) {
@@ -220,14 +246,19 @@ static void matmul_q4_q8(float* out, const OsoBlockQ4_0* w, const float* x,
         g_job.r_end   = mid;
         xSemaphoreGive(g_job_sem);
 
-        // Core 1 computes second half concurrently
+        // Core 1 computes second half concurrently.
         matmul_range(out, w, qx, in_dim, mid, out_dim);
-
         xSemaphoreTake(g_done_sem, portMAX_DELAY);
+        g_perf_stats.matmul_us += oso_now_us() - matmul_start_us;
+        g_perf_stats.matmul_calls++;
         return;
     }
 #endif
     matmul_range(out, w, qx, in_dim, 0, out_dim);
+#ifdef ARDUINO
+    g_perf_stats.matmul_us += oso_now_us() - matmul_start_us;
+    g_perf_stats.matmul_calls++;
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -450,6 +481,9 @@ void oso_destroy(OsoModel* m) {
 // Transformer Forward Pass
 // ---------------------------------------------------------------------------
 float* oso_forward(OsoModel* m, int token, int pos) {
+#ifdef ARDUINO
+    uint64_t forward_start_us = oso_now_us();
+#endif
     const uint32_t D = m->cfg.dim;
     const uint32_t H = m->cfg.hidden_dim;
     const uint32_t L = m->cfg.n_layers;
@@ -571,6 +605,10 @@ float* oso_forward(OsoModel* m, int token, int pos) {
     rmsnorm(m->x, m->x, m->output_norm, (int)D, eps);
     matmul_q4_q8(m->logits, m->output_weight, m->x, m->qx, (int)D, (int)m->cfg.vocab_size);
 
+#ifdef ARDUINO
+    g_perf_stats.forward_us += oso_now_us() - forward_start_us;
+    g_perf_stats.forward_calls++;
+#endif
     return m->logits;
 }
 

@@ -322,7 +322,12 @@ static bool route_local_tool(const String& original) {
         return true;
     }
 
-    if(!(on_intent || off_intent || read_intent)) return false;
+    int intent_count=(on_intent?1:0)+(off_intent?1:0)+(read_intent?1:0);
+    if(intent_count>1) {
+        dispatch_clarify("Haz una sola acción por mensaje: encender, apagar o leer un GPIO.");
+        return true;
+    }
+    if(intent_count==0) return false;
     if(!mentions_pin && !mentions_led) return false;
 
     int pin=parse_gpio_pin(text);

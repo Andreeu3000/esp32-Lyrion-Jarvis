@@ -28,6 +28,17 @@ void* oso_alloc(size_t bytes) {
 #endif
 }
 
+// Small, latency-sensitive runtime buffers belong in internal SRAM when available.
+// Large tensors and the KV cache continue to use PSRAM through oso_alloc().
+static void* oso_alloc_internal(size_t bytes) {
+#ifdef ARDUINO
+    void* p = heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return p ? p : oso_alloc(bytes);
+#else
+    return malloc(bytes);
+#endif
+}
+
 void oso_free(void* ptr) {
     if (ptr) free(ptr);
 }
@@ -259,7 +270,7 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
     uint8_t* end = raw_blob + blob_size;
 
     // 1. Parse tokenizer
-    m->vocab = (OsoToken*)oso_alloc(V * sizeof(OsoToken));
+    m->vocab = (OsoToken*)oso_alloc_internal(V * sizeof(OsoToken));
     if (!m->vocab) return false;
     for (int i = 0; i < 256; i++) m->byte_tokens[i] = -1;
 
@@ -273,7 +284,7 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
         if (scan > end) return false;
         str_bytes += (size_t)len + 1;
     }
-    m->vocab_strings = (char*)oso_alloc(str_bytes);
+    m->vocab_strings = (char*)oso_alloc_internal(str_bytes);
     if (!m->vocab_strings) return false;
 
     char* str_dst = m->vocab_strings;
@@ -306,7 +317,7 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
 
     // 2. Map weight pointers (copy F32 norms into an aligned buffer for Xtensa)
     size_t norm_total_floats = (size_t)(2 * L + 1) * D;
-    m->norm_weights_buf = (float*)oso_alloc(norm_total_floats * sizeof(float));
+    m->norm_weights_buf = (float*)oso_alloc_internal(norm_total_floats * sizeof(float));
     if (!m->norm_weights_buf) return false;
     size_t norm_cursor = 0;
 
@@ -332,7 +343,7 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
     m->output_weight = take_q4((size_t)V * D);
     if (!m->token_embd || !m->output_norm || !m->output_weight) return false;
 
-    m->layers = (OsoLayerWeights*)oso_alloc(L * sizeof(OsoLayerWeights));
+    m->layers = (OsoLayerWeights*)oso_alloc_internal(L * sizeof(OsoLayerWeights));
     if (!m->layers) return false;
 
     for (uint32_t l = 0; l < L; l++) {
@@ -354,23 +365,23 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
 
     // 3. Allocate runtime scratch buffers & KV cache in PSRAM
     uint32_t max_in = (D > H) ? D : H;
-    m->x           = (float*)oso_alloc(D * sizeof(float));
-    m->xb          = (float*)oso_alloc(D * sizeof(float));
-    m->xb2         = (float*)oso_alloc(D * sizeof(float));
-    m->hb          = (float*)oso_alloc(H * sizeof(float));
-    m->hb2         = (float*)oso_alloc(H * sizeof(float));
-    m->q           = (float*)oso_alloc(D * sizeof(float));
-    m->k           = (float*)oso_alloc(kv_dim * sizeof(float));
-    m->v           = (float*)oso_alloc(kv_dim * sizeof(float));
-    m->att         = (float*)oso_alloc(m->cfg.n_heads * S * sizeof(float));
-    m->logits      = (float*)oso_alloc(V * sizeof(float));
-    m->qx          = (OsoBlockQ8_0*)oso_alloc((max_in / 32) * sizeof(OsoBlockQ8_0));
+    m->x           = (float*)oso_alloc_internal(D * sizeof(float));
+    m->xb          = (float*)oso_alloc_internal(D * sizeof(float));
+    m->xb2         = (float*)oso_alloc_internal(D * sizeof(float));
+    m->hb          = (float*)oso_alloc_internal(H * sizeof(float));
+    m->hb2         = (float*)oso_alloc_internal(H * sizeof(float));
+    m->q           = (float*)oso_alloc_internal(D * sizeof(float));
+    m->k           = (float*)oso_alloc_internal(kv_dim * sizeof(float));
+    m->v           = (float*)oso_alloc_internal(kv_dim * sizeof(float));
+    m->att         = (float*)oso_alloc_internal(m->cfg.n_heads * S * sizeof(float));
+    m->logits      = (float*)oso_alloc_internal(V * sizeof(float));
+    m->qx          = (OsoBlockQ8_0*)oso_alloc_internal((max_in / 32) * sizeof(OsoBlockQ8_0));
     m->key_cache   = (float*)oso_alloc((size_t)L * S * kv_dim * sizeof(float));
     m->value_cache = (float*)oso_alloc((size_t)L * S * kv_dim * sizeof(float));
 
     uint32_t head_dim = D / m->cfg.n_heads;
-    m->rope_cos    = (float*)oso_alloc((size_t)S * (head_dim / 2) * sizeof(float));
-    m->rope_sin    = (float*)oso_alloc((size_t)S * (head_dim / 2) * sizeof(float));
+    m->rope_cos    = (float*)oso_alloc_internal((size_t)S * (head_dim / 2) * sizeof(float));
+    m->rope_sin    = (float*)oso_alloc_internal((size_t)S * (head_dim / 2) * sizeof(float));
 
     if (!m->x || !m->xb || !m->xb2 || !m->hb || !m->hb2 || !m->q || !m->k ||
         !m->v || !m->att || !m->logits || !m->qx || !m->key_cache || !m->value_cache ||

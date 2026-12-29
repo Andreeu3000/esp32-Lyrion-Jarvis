@@ -929,7 +929,13 @@ int oso_generate(OsoModel* m, const char* prompt, const OsoGenParams* params,
     int* tokens = (int*)malloc((size_t)S * sizeof(int));
     if (!tokens) return -1;
 
+#ifdef ARDUINO
+    uint64_t tokenize_start_us = oso_now_us();
+#endif
     int n_prompt = oso_encode(m, prompt, 1, tokens, S - 1);
+#ifdef ARDUINO
+    g_perf_stats.tokenize_us += oso_now_us() - tokenize_start_us;
+#endif
     if (n_prompt <= 0) {
         free(tokens);
         return -1;
@@ -962,8 +968,14 @@ int oso_generate(OsoModel* m, const char* prompt, const OsoGenParams* params,
         if (pos < n_prompt) {
             next = tokens[pos];
         } else {
+#ifdef ARDUINO
+            uint64_t sample_start_us = oso_now_us();
+#endif
             next = oso_sample(m, logits, tokens, pos,
                               params->temperature, params->top_p, params->repeat_penalty);
+#ifdef ARDUINO
+            g_perf_stats.sample_us += oso_now_us() - sample_start_us;
+#endif
             if (pos < S) tokens[pos] = next;
             n_gen++;
 

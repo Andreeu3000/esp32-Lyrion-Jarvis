@@ -9,7 +9,7 @@
 - [x] Mantener el motor C++ de inferencia de Lyrion.
 - [x] Integrar chat nativo y router determinista de herramientas en firmware.
 - [x] Restringir GPIO a una allowlist y rechazar acciones ambiguas.
-- [ ] Compilar sketch en Arduino IDE con la configuración física del usuario.
+- [x] Compilar sketch con Arduino CLI + ESP32 core 3.3.6 y opciones DIO/OPI/16MB.
 - [ ] Grabar modelo en 0x410000 y validar en ESP32-S3 N16R8.
 - [ ] Medir tokens/s y PSRAM libre en placa.
 

@@ -67,7 +67,7 @@ Tras integrar esta rama en `main`, el workflow **Train Lyrion-Jarvis conversatio
 
 En esta rama, los buffers pequeños y de acceso frecuente se asignan primero en SRAM interna: activaciones, logits, cuantización Q8, tablas RoPE, vocabulario y metadatos. El blob de pesos y las cachés KV permanecen en PSRAM. Si la SRAM interna no alcanza, el asignador vuelve a PSRAM para mantener compatibilidad.
 
-Esto es una optimización medible, no una promesa de velocidad. La siguiente etapa es perfilar cuantización, producto punto Q4_0 × Q8_0, atención, tokenizer y sincronización de núcleos en la placa real.
+Esto es una optimización medible, no una promesa de velocidad. La siguiente etapa es perfilar cuantización, producto punto Q4_0 × Q8_0, atención, tokenizer y sincronización de núcleos en la placa real. El monitor serie ahora separa tiempo de forward, matmul, cuantización, tokenizer y sampler para identificar el cuello de botella sin adivinar.
 
 Referencias técnicas:
 - [ESP32-S3 Technical Reference Manual: instrucciones SIMD PIE](https://documentation.espressif.com/esp32-s3_technical_reference_manual_en.pdf)

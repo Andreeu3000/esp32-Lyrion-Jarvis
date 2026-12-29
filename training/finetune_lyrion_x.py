@@ -400,8 +400,9 @@ def main():
 
     for step in range(1, args.steps + 1):
         batch = random.choices(train_encoded, k=args.batch_size)
-        x = torch.zeros((args.batch_size, cfg.seq_len), dtype=torch.long)
-        y = torch.full((args.batch_size, cfg.seq_len), -100, dtype=torch.long)
+        batch_len = max(len(inp) for inp, _ in batch)
+        x = torch.zeros((args.batch_size, batch_len), dtype=torch.long)
+        y = torch.full((args.batch_size, batch_len), -100, dtype=torch.long)
         for i, (inp, tgt) in enumerate(batch):
             x[i, :len(inp)] = torch.tensor(inp, dtype=torch.long)
             y[i, :len(tgt)] = torch.tensor(tgt, dtype=torch.long)

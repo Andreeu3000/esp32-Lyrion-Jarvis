@@ -1,125 +1,103 @@
-# ESP32 Lyrion Jarvis
+# ESP32 Lyrion-Jarvis
 
-Asistente local en español para ESP32-S3 N16R8, basado en la familia de nano-LLMs Lyrion. Objetivo: conversación breve y natural + selección de herramientas mediante JSON estricto, con ejecución validada por firmware.
+Asistente offline en español para ESP32-S3 N16R8. Usa el checkpoint conversacional **Lyrion-X Q4_0** y añade herramientas locales controladas por firmware.
 
-> **Estado: fase de diseño y validación de base.** Este repositorio todavía no contiene un modelo Jarvis entrenado ni firmware funcional integrado. No confundas los modelos originales Lyrion-X/OSOB con un modelo especializado que aún debemos entrenar.
+> **Estado:** integración de base y pruebas de host implementadas. Falta compilar y validar el sketch en la placa física.
 
-## Objetivos
+## Arquitectura elegida
 
-- Conversación breve en español.
-- Interpretación de instrucciones sencillas para GPIO, PWM, sensores y servos.
-- Salida estructurada JSON de una sola línea.
-- Runtime offline en ESP32-S3 N16R8 (16 MB Flash, 8 MB OPI PSRAM).
-- Validación determinista de cada llamada a herramienta en el firmware.
-- Mantener compatibilidad con el motor C++ Lyrion siempre que las pruebas lo permitan.
+- **Conversación:** Lyrion-X conserva su formato nativo \`Tú: ...\nLyrion:\`. El perfil inicial usa respuestas cortas (48 tokens), temperatura 0.25 y repetición 1.08.
+- **Herramientas:** el firmware intercepta etiquetas como \`[LED_ON]\` y \`[LED_OFF]\`, y conserva el router determinista para órdenes directas. El modelo nunca ejecuta GPIO por sí mismo ni genera código ejecutable.
+- **Personalización:** las etiquetas, GPIO, valores, habilitación y confirmaciones se editan en \`g_tool_tags[]\` dentro de \`LyrionJarvis.ino\`.
+- **Seguridad:** el firmware vuelve a validar cada herramienta y cada argumento mediante una allowlist.
+- **Inferencia:** motor C++ Q4_0 x Q8_0 del proyecto upstream.
 
-## Diseño de alto nivel
+No se fuerza al modelo base a generar JSON. El checkpoint original no fue entrenado para ese protocolo; los intentos de SFT pequeños dieron salidas inválidas en el runtime C++. Las respuestas de chat se envuelven en JSON desde el firmware y las herramientas se despachan de forma determinista.
 
-```text
-Usuario
-  |
-  v
-Prompt + historial compacto
-  |
-  v
-Lyrion-Jarvis (modelo causal pequeño)
-  |
-  v
-JSON de una sola línea
-  |
-  v
-Parser estricto + esquema + allowlist
-  |                         |
-  | final                   | tool_call
-  v                         v
-Mostrar respuesta       Validar argumentos
-                            |
-                      ¿requiere permiso?
-                            |
-                       Ejecutar tool
-                            |
-                       tool_result
-                            |
-                       siguiente turno
-```
+## Modelo
 
-El modelo nunca ejecuta código, shell ni acceso directo a pines. Solo propone una acción. El firmware es la autoridad.
+| Campo | Valor |
+|---|---:|
+| Fuente | Lyrion-X Q4_0 |
+| Tamaño | 5,182,263 bytes (4.94 MiB) |
+| Vocabulario | 2048 |
+| Dimensión | 288 |
+| FFN | 896 |
+| Capas | 8 |
+| Atención | GQA 6/2 |
+| Contexto | 256 |
+| BOS / EOS | 2 / 3 |
 
-## Protocolo de salida
+Checkpoint original: [Lyrion-X Q4_0](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish/blob/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin).
 
-Respuesta normal:
+El workflow **Build Lyrion-Jarvis from pretrained Lyrion-X** verifica el binario, compara el tokenizer Python/C++ y ejecuta una inferencia de chat con el runtime C++ antes de publicar el artefacto \`lyrion-jarvis-q4\`.
 
-```json
-{"type":"final","text":"hola, ¿en qué te ayudo?"}
-```
+## Herramientas habilitadas
 
-Llamada a herramienta:
+| Comando natural | Acción |
+|---|---|
+| \`enciende el pin 4\` | \`gpio.write(pin=4,value=1)\` |
+| \`apaga el pin 4\` | \`gpio.write(pin=4,value=0)\` |
+| \`lee el pin 4\` | \`gpio.read(pin=4)\` |
+| \`cuánta memoria queda\` | \`system.info()\` |
 
-```json
-{"type":"tool_call","tool":"gpio.write","args":{"pin":2,"value":1}}
-```
+Allowlist actual: GPIO 4, 5, 6 y 7. Se rechazan pines no permitidos, peticiones ambiguas y actuadores aún no implementados. Verifica que GPIO 4..7 estén libres en el cableado real antes de conectar dispositivos.
 
-Aclaración:
+Protocolo completo: [protocol/schema.json](protocol/schema.json).
 
-```json
-{"type":"clarify","question":"¿qué pin deseas controlar?"}
-```
+## Instalación
 
-Resultado de herramienta enviado de vuelta al modelo:
+1. Ejecuta el workflow **Build Lyrion-Jarvis from pretrained Lyrion-X** en GitHub Actions.
+2. Descarga el artefacto \`lyrion-jarvis-q4\`.
+3. Compila y sube \`firmware/LyrionJarvis/LyrionJarvis.ino\` desde Arduino IDE.
+4. Graba \`lyrion-jarvis-q4.bin\` en el offset **\`0x410000\`**.
+5. Reinicia y abre el monitor serie a 115200 baudios.
 
-```json
-{"type":"tool_result","tool":"gpio.write","ok":true,"data":{"pin":2,"value":1}}
-```
+Configuración Arduino IDE:
 
-Ver [protocol/schema.json](protocol/schema.json) y [docs/PLAN.md](docs/PLAN.md).
+- Board: ESP32S3 Dev Module
+- Flash Size: 16MB (128Mb)
+- Flash Mode: DIO 80MHz
+- PSRAM: OPI PSRAM
+- CPU: 240MHz
+- Partition Scheme: Custom, con \`firmware/LyrionJarvis/partitions.csv\`
+- Erase All Flash Before Sketch Upload: Disabled
 
-## Familia Lyrion como punto de partida
+No borres toda la flash: conserva la partición del modelo. La partición \`model\` empieza en \`0x410000\` y mide 8 MiB.
 
-La documentación pública de la familia describe:
+Guía detallada: [docs/LYRION_X_PORT.md](docs/LYRION_X_PORT.md).
 
-| Modelo | Parámetros | Capas | Dimensión | Atención | Contexto | Binario ESP32 |
-|---|---:|---:|---:|---|---:|---:|
-| Lyrion-X | 8.56 M | 8 | 288 | GQA 6/2 | 256 | 4.94 MiB |
-| Lyrion-OSOB | 7 M | 8 | 256 | MHA 4/4 | 128 | 4.05 MiB |
+## Comandos serie
 
-Repositorio upstream: https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish  
-Modelos: https://huggingface.co/lyrionx/Lyrion-ESP32-ES-GGUF
+- \`/info\`
+- \`/chat\` perfil conversacional: temperatura 0.25 y máximo 48 tokens.
+- \`/fast\` modo rápido: greedy (temperatura 0) y máximo 32 tokens; reduce el coste de muestreo y la longitud de respuesta.
+- \`/temp 0.25\` perfil recomendado; \`/temp 0.0\` greedy (evita el muestreo top-p).
+- \`/max 48\` longitud máxima por respuesta (rango 8..96).
+- \`/rep 1.08\` penalización de repetición.
 
-Los números anteriores describen los modelos publicados, no Jarvis. La compatibilidad del tokenizer, los tensores y el conversor debe verificarse antes de modificar pesos.
+### Etiquetas de herramientas
 
-## Estructura prevista
+En \`firmware/LyrionJarvis/LyrionJarvis.ino\`, edita \`g_tool_tags[]\` para cambiar el nombre de una etiqueta, acción, GPIO, valor, estado \`enabled\` o respuesta. Ejemplos: \`[LED_ON]\`, \`[LED_OFF]\`, \`[GPIO4_READ]\` y \`[SYSTEM_INFO]\`.
 
-- `docs/`: arquitectura, plan, pruebas y decisiones.
-- `protocol/`: contrato JSON versionado.
-- `training/`: preparación, validación y entrenamiento en PC.
-- `datasets/`: formato y particiones de datos (no subir datos privados).
-- `tools/`: conversión, inspección y evaluación.
-- `firmware/`: integración del motor C++ y dispatcher de herramientas para ESP32.
-- `models/`: manifiestos y checksums; no subir checkpoints pesados al Git normal.
+El modelo base no fue ajustado con un dataset de tool-calling, así que no se garantiza que emita la etiqueta correcta. El firmware reconoce etiquetas exactas y valida cada GPIO; el router local sigue siendo el camino fiable para órdenes naturales sencillas.
 
-## Desarrollo
+## Estructura
 
-1. Validar carga de Lyrion-X F16 GGUF en Transformers.
-2. Comprobar equivalencia exacta del tokenizer Python y el tokenizer C++ original.
-3. Reproducir inferencia base y guardar checkpoint de trabajo.
-4. Preparar dataset conversacional + tool calling y separar train/validation/test.
-5. Entrenar y evaluar antes de cuantizar.
-6. Convertir al formato Q4_0 del runtime original.
-7. Integrar protocolo y dispatcher en firmware.
-8. Medir memoria, latencia, tasa de JSON válido y exactitud de herramientas en la placa.
+- \`firmware/LyrionJarvis/\`: sketch, motor C++ y tabla de particiones.
+- \`training/\`: utilidades de tokenizer, pruebas y ajuste fino experimental.
+- \`protocol/schema.json\`: contrato JSON.
+- \`docs/\`: decisiones, estado y guía de instalación.
+- \`datasets/\`: ejemplos SFT de herramientas.
 
-No se considera listo hasta superar pruebas en PC y en el ESP32 físico.
+El script \`training/finetune_lyrion_x.py\` es experimental y no se usa para generar el artefacto de producción. No usar un checkpoint ajustado hasta que pase las pruebas de generación en el runtime C++.
 
-## Seguridad
+## Validación pendiente
 
-- Allowlist cerrada de herramientas.
-- Validación de tipo, rango y pin permitido.
-- Pines reservados/excluidos configurables por placa.
-- Límites de PWM, servo y duración.
-- Confirmación explícita para acciones con movimiento o riesgo.
-- Parada de emergencia independiente del LLM.
-- Rechazar JSON incompleto, campos desconocidos, valores fuera de rango y llamadas múltiples no autorizadas.
+Automatizado en GitHub Actions: compilación con Arduino CLI + ESP32 core 3.3.6, cabecera y tamaño del modelo, pruebas Python, paridad de tokenizer e inferencia base en host.
 
-## Licencia y atribución
+Pendiente en la placa: carga de firmware/modelo, latencia real, memoria libre y pruebas eléctricas de GPIO.
 
-El código de este repositorio se desarrollará de forma independiente. La familia Lyrion publica sus modelos bajo Apache-2.0 según sus model cards; antes de copiar archivos de código upstream se revisará y conservará su licencia y atribución correspondientes.
+## Atribución
+
+El checkpoint y el motor de inferencia se basan en el proyecto [kevinmm44z/esp32-s3-offline-llm-spanish](https://github.com/kevinmm44z/esp32-s3-offline-llm-spanish). Revisar y conservar los términos Apache-2.0 y la atribución del upstream al redistribuir sus archivos.

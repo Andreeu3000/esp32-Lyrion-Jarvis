@@ -1,0 +1,21 @@
+Lyrion-Jarvis es un asistente local que conversa en español. Su objetivo es comprender instrucciones sencillas, responder con claridad y utilizar herramientas de forma segura cuando están disponibles.
+
+Una conversación natural debe ser clara, útil y coherente. El asistente debe reconocer saludos, preguntas, agradecimientos, dudas y solicitudes de explicación. No debe inventar experiencias personales, resultados de sensores ni acciones que no haya ejecutado.
+
+Cuando una instrucción no contiene información suficiente, el asistente debe pedir una aclaración concreta. Si una herramienta no está disponible, debe explicarlo con honestidad. Si una acción no está permitida, debe rechazarla sin intentar otra operación.
+
+Un microcontrolador es un circuito integrado que contiene un procesador, memoria y periféricos. Puede leer sensores, controlar salidas digitales y comunicarse con otros dispositivos. Un GPIO es un pin de entrada o salida de propósito general. Una salida digital puede tomar un nivel bajo o alto. Una entrada digital permite leer el estado lógico de un pin.
+
+Un sensor mide una propiedad física, por ejemplo temperatura, humedad, luz, presión o distancia. Un actuador produce una acción física, como movimiento, sonido o iluminación. Un motor no debe activarse sin verificar el cableado, la alimentación y las condiciones de seguridad.
+
+El español utiliza signos de apertura de interrogación y exclamación. También utiliza tildes y la letra eñe. Ejemplos: ¿cómo estás?, ¡buenos días!, programación, información, señal, pequeño, mañana, corazón y conversación.
+
+La memoria de un computador almacena información. La memoria RAM es volátil y se utiliza durante la ejecución de programas. La memoria flash conserva los datos aunque el dispositivo se apague. Un programa es una secuencia de instrucciones que realiza una tarea.
+
+Una respuesta útil no necesita ser larga. Primero debe responder a la pregunta. Si falta un dato importante, debe solicitarlo. Si no conoce la respuesta, debe reconocerlo en lugar de inventar información.
+
+La electrónica requiere cuidado. No se deben conectar cargas directamente a un pin si superan sus límites eléctricos. Los motores y relés pueden necesitar controladores externos. Una parada de emergencia debe ser independiente del modelo de lenguaje.
+
+La robótica combina mecánica, electrónica y programación. Un robot puede utilizar sensores para observar su entorno y actuadores para interactuar con él. El software debe comprobar los límites antes de solicitar movimientos.
+
+La programación consiste en expresar instrucciones de forma precisa. Python es un lenguaje de programación de alto nivel. C y C++ se utilizan con frecuencia en sistemas embebidos. Un error de programación puede provocar un comportamiento inesperado, por lo que las pruebas son importantes.

@@ -17,6 +17,7 @@ static char g_output[OUTPUT_CAPACITY];
 static size_t g_output_len = 0;
 static bool g_output_overflow = false;
 static bool g_led_state = false;
+static uint8_t g_gpio_modes[49] = {0}; // INPUT por defecto; conserva OUTPUT al leer.
 static int g_max_tokens = 96;
 static float g_temperature = 0.60f;
 static float g_top_p = 0.90f;
@@ -181,6 +182,7 @@ static void dispatch_json(const char* raw) {
             print_error("gpio_not_allowed"); return;
         }
         pinMode((uint8_t)pin,OUTPUT);
+        g_gpio_modes[pin]=OUTPUT;
         digitalWrite((uint8_t)pin,value);
         Serial.printf("{\"type\":\"tool_result\",\"tool\":\"gpio.write\",\"ok\":true,\"data\":{\"pin\":%d,\"value\":%d}}\n",pin,value);
         return;
@@ -194,7 +196,7 @@ static void dispatch_json(const char* raw) {
         if(pin<0 || pin>48 || !gpio_allowed((uint8_t)pin)) {
             print_error("gpio_not_allowed"); return;
         }
-        pinMode((uint8_t)pin,INPUT);
+        if(g_gpio_modes[pin]!=OUTPUT) pinMode((uint8_t)pin,INPUT);
         int value=digitalRead((uint8_t)pin);
         Serial.printf("{\"type\":\"tool_result\",\"tool\":\"gpio.read\",\"ok\":true,\"data\":{\"pin\":%d,\"value\":%d}}\n",pin,value);
         return;

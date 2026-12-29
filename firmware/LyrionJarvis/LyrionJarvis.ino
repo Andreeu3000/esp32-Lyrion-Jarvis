@@ -253,12 +253,12 @@ void loop() {
     if(line.startsWith("/")) { handle_local_command(line); return; }
 
     String prompt="Sistema: Devuelve exactamente un objeto JSON compacto en una sola linea. "
-      "Formatos: {\\"type\\":\\"final\\",\\"text\\":\\"...\\"}, "
-      "{\\"type\\":\\"tool_call\\",\\"tool\\":\\"gpio.write\\",\\"args\\":{\\"pin\\":4,\\"value\\":1}}, "
-      "{\\"type\\":\\"tool_call\\",\\"tool\\":\\"gpio.read\\",\\"args\\":{\\"pin\\":4}}, "
-      "{\\"type\\":\\"tool_call\\",\\"tool\\":\\"system.info\\",\\"args\\":{}}, "
-      "{\\"type\\":\\"clarify\\",\\"question\\":\\"...\\"}. "
-      "GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. No inventes resultados.\\nTú: "+line+"\\n"+String(g_assistant_tag);
+      "Formatos: {\"type\":\"final\",\"text\":\"...\"}, "
+      "{\"type\":\"tool_call\",\"tool\":\"gpio.write\",\"args\":{\"pin\":4,\"value\":1}}, "
+      "{\"type\":\"tool_call\",\"tool\":\"gpio.read\",\"args\":{\"pin\":4}}, "
+      "{\"type\":\"tool_call\",\"tool\":\"system.info\",\"args\":{}}, "
+      "{\"type\":\"clarify\",\"question\":\"...\"}. "
+      "GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. No inventes resultados.\nTú: "+line+"\\n"+String(g_assistant_tag);
 
     g_output_len=0; g_output_overflow=false; g_output[0]='\0';
     OsoGenParams params;

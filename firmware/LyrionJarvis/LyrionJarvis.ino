@@ -17,7 +17,6 @@ static char g_output[OUTPUT_CAPACITY];
 static size_t g_output_len = 0;
 static bool g_output_overflow = false;
 static bool g_led_state = false;
-static uint8_t g_gpio_modes[49] = {0}; // INPUT por defecto; conserva OUTPUT al leer.
 // Perfil breve y conservador: menos divagación y menor latencia total por respuesta.
 static int g_max_tokens = 48;
 static float g_temperature = 0.25f;
@@ -25,33 +24,6 @@ static float g_top_p = 0.85f;
 static float g_repeat_penalty = 1.08f;
 static const char* g_assistant_tag = "Lyrion:";
 static String g_previous_turn; // último intercambio para continuidad conversacional
-
-// EDITA esta tabla para añadir o cambiar acciones sin tocar el motor C++.
-// action: 1 = escribir GPIO, 2 = leer GPIO, 3 = información del sistema.
-enum ToolTagAction : uint8_t { TAG_GPIO_WRITE=1, TAG_GPIO_READ=2, TAG_SYSTEM_INFO=3 };
-struct ToolTagConfig {
-    const char* tag;
-    uint8_t action;
-    uint8_t pin;
-    uint8_t value;
-    bool enabled;
-    const char* reply;
-};
-static ToolTagConfig g_tool_tags[] = {
-    {"[LED_ON]",     TAG_GPIO_WRITE, 4, 1, true, "He encendido el LED."},
-    {"[LED_OFF]",    TAG_GPIO_WRITE, 4, 0, true, "He apagado el LED."},
-    {"[GPIO4_READ]", TAG_GPIO_READ,  4, 0, true, "He leído el GPIO 4."},
-    {"[SYSTEM_INFO]",TAG_SYSTEM_INFO,0, 0, true, "Aquí está el estado del sistema."}
-};
-
-/* Conservative default allowlist. Review against your exact board wiring. */
-static bool gpio_allowed(uint8_t pin) {
-    switch (pin) {
-        case 4: case 5: case 6: case 7:
-            return true;
-        default: return false;
-    }
-}
 
 static void set_rgb_led(uint8_t r, uint8_t g, uint8_t b) {
     rgbLedWrite(48, r, g, b);
@@ -160,9 +132,8 @@ static bool has_exact_keys(JsonObjectConst obj,const char* const* keys,size_t co
 static void dispatch_json(const char* raw) {
     JsonDocument doc;
     if(deserializeJson(doc,raw) || !doc.is<JsonObject>()) {
-        Serial.println("[raw] ");
-        Serial.println(raw);
-        print_error("invalid_json"); return;
+        print_error("invalid_json");
+        return;
     }
     JsonObjectConst root=doc.as<JsonObjectConst>();
     const char* type=root["type"] | "";
@@ -170,64 +141,22 @@ static void dispatch_json(const char* raw) {
     if(strcmp(type,"final")==0) {
         static const char* const keys[]={"type","text"};
         if(!has_exact_keys(root,keys,2) || !root["text"].is<const char*>()) {
-            print_error("invalid_final"); return;
+            print_error("invalid_final");
+            return;
         }
-        Serial.println(raw); return;
+        Serial.println(raw);
+        return;
     }
     if(strcmp(type,"clarify")==0) {
         static const char* const keys[]={"type","question"};
         if(!has_exact_keys(root,keys,2) || !root["question"].is<const char*>()) {
-            print_error("invalid_clarify"); return;
+            print_error("invalid_clarify");
+            return;
         }
-        Serial.println(raw); return;
-    }
-    if(strcmp(type,"tool_call")!=0) {
-        print_error("unsupported_type"); return;
-    }
-    static const char* const root_keys[]={"type","tool","args"};
-    if(!has_exact_keys(root,root_keys,3) || !root["tool"].is<const char*>() ||
-       !root["args"].is<JsonObject>()) {
-        print_error("invalid_tool_call"); return;
-    }
-    const char* tool=root["tool"];
-    JsonObjectConst args=root["args"].as<JsonObjectConst>();
-
-    if(strcmp(tool,"gpio.write")==0) {
-        static const char* const keys[]={"pin","value"};
-        if(!has_exact_keys(args,keys,2) || !args["pin"].is<int>() || !args["value"].is<int>()) {
-            print_error("invalid_gpio_write_args"); return;
-        }
-        int pin=args["pin"].as<int>(), value=args["value"].as<int>();
-        if(pin<0 || pin>48 || !gpio_allowed((uint8_t)pin) || (value!=0 && value!=1)) {
-            print_error("gpio_not_allowed"); return;
-        }
-        pinMode((uint8_t)pin,OUTPUT);
-        g_gpio_modes[pin]=OUTPUT;
-        digitalWrite((uint8_t)pin,value);
-        Serial.printf("{\"type\":\"tool_result\",\"tool\":\"gpio.write\",\"ok\":true,\"data\":{\"pin\":%d,\"value\":%d}}\n",pin,value);
+        Serial.println(raw);
         return;
     }
-    if(strcmp(tool,"gpio.read")==0) {
-        static const char* const keys[]={"pin"};
-        if(!has_exact_keys(args,keys,1) || !args["pin"].is<int>()) {
-            print_error("invalid_gpio_read_args"); return;
-        }
-        int pin=args["pin"].as<int>();
-        if(pin<0 || pin>48 || !gpio_allowed((uint8_t)pin)) {
-            print_error("gpio_not_allowed"); return;
-        }
-        if(g_gpio_modes[pin]!=OUTPUT) pinMode((uint8_t)pin,INPUT);
-        int value=digitalRead((uint8_t)pin);
-        Serial.printf("{\"type\":\"tool_result\",\"tool\":\"gpio.read\",\"ok\":true,\"data\":{\"pin\":%d,\"value\":%d}}\n",pin,value);
-        return;
-    }
-    if(strcmp(tool,"system.info")==0) {
-        if(args.size()!=0) { print_error("system_info_args_must_be_empty"); return; }
-        Serial.printf("{\"type\":\"tool_result\",\"tool\":\"system.info\",\"ok\":true,\"data\":{\"psram_free\":%u,\"heap_free\":%u}}\n",
-            (unsigned)ESP.getFreePsram(),(unsigned)ESP.getFreeHeap());
-        return;
-    }
-    print_error("tool_not_allowed");
+    print_error("unsupported_type");
 }
 
 static void dispatch_final_text(const char* text) {
@@ -250,61 +179,6 @@ static void dispatch_clarify(const char* question) {
     dispatch_json(buf);
 }
 
-static void dispatch_tool(const char* tool,int pin,int value,bool has_pin,bool has_value) {
-    JsonDocument doc;
-    doc["type"]="tool_call";
-    doc["tool"]=tool;
-    JsonObject args=doc["args"].to<JsonObject>();
-    if(has_pin) args["pin"]=pin;
-    if(has_value) args["value"]=value;
-    char buf[256];
-    size_t n=serializeJson(doc,buf,sizeof(buf));
-    if(!n || n>=sizeof(buf)) { print_error("tool_json_overflow"); return; }
-    dispatch_json(buf);
-}
-
-// Evita ejecutar etiquetas generadas durante una conversación que no pide acciones.
-static bool user_requests_action(const String& original) {
-    String text=original;
-    text.toLowerCase();
-    const char* verbs[]={"enciende","encender","prende","prender","apaga","apagar",
-        "activa","activar","desactiva","desactivar","abre","abrir","cierra","cerrar",
-        "lee","leer","consulta","consultar","ejecuta","ejecutar","muestra el estado"};
-    for(size_t i=0;i<sizeof(verbs)/sizeof(verbs[0]);i++)
-        if(text.indexOf(verbs[i])>=0) return true;
-    return false;
-}
-
-// Ejecuta como máximo una etiqueta del modelo. dispatch_json vuelve a validar
-// cada acción contra la allowlist, aunque el modelo emita una etiqueta inválida.
-static bool execute_model_tool_tag(const char* output,const String& user_text) {
-    if(!user_requests_action(user_text)) return false;
-    int match=-1;
-    int matches=0;
-    const size_t count=sizeof(g_tool_tags)/sizeof(g_tool_tags[0]);
-    for(size_t i=0;i<count;i++) {
-        if(g_tool_tags[i].enabled && g_tool_tags[i].tag &&
-           strstr(output,g_tool_tags[i].tag)!=nullptr) {
-            match=(int)i;
-            matches++;
-        }
-    }
-    if(matches==0) return false;
-    if(matches>1) {
-        dispatch_clarify("He detectado varias acciones. Ejecuta una sola acción por respuesta.");
-        return true;
-    }
-    const ToolTagConfig& t=g_tool_tags[match];
-    switch(t.action) {
-        case TAG_GPIO_WRITE: dispatch_tool("gpio.write",t.pin,t.value,true,true); break;
-        case TAG_GPIO_READ: dispatch_tool("gpio.read",t.pin,0,true,false); break;
-        case TAG_SYSTEM_INFO: dispatch_tool("system.info",0,0,false,false); break;
-        default: print_error("unknown_tag_action"); return true;
-    }
-    dispatch_final_text(t.reply ? t.reply : "Acción procesada.");
-    return true;
-}
-
 static String build_prompt(const String& user_text) {
     String prompt;
     prompt.reserve(user_text.length()+320);
@@ -322,117 +196,6 @@ static String build_prompt(const String& user_text) {
     prompt += "\n";
     prompt += g_assistant_tag;
     return prompt;
-}
-
-static int parse_gpio_pin(const String& text) {
-    const char* markers[]={"gpio","pin"};
-    int found=-1;
-    int count=0;
-    for(size_t m=0;m<2;m++) {
-        int from=0;
-        while(true) {
-            int p=text.indexOf(markers[m],from);
-            if(p<0) break;
-            int i=p+(int)strlen(markers[m]);
-            while(i<(int)text.length() &&
-                  (text.charAt(i)==' ' || text.charAt(i)=='#' || text.charAt(i)=='=')) i++;
-            if(i<(int)text.length() && isDigit(text.charAt(i))) {
-                int value=0;
-                while(i<(int)text.length() && isDigit(text.charAt(i))) {
-                    value=value*10+(text.charAt(i)-'0');
-                    i++;
-                }
-                found=value;
-                count++;
-            }
-            from=p+(int)strlen(markers[m]);
-        }
-    }
-    if(count==0) return -1;
-    if(count>1) return -2;
-    return found;
-}
-
-static bool route_local_tool(const String& original) {
-    String text=original;
-    text.toLowerCase();
-
-    bool info_intent =
-        text.indexOf("memoria libre")>=0 ||
-        text.indexOf("cuanta memoria")>=0 ||
-        text.indexOf("cuánta memoria")>=0 ||
-        text.indexOf("psram libre")>=0 ||
-        text.indexOf("estado del sistema")>=0 ||
-        text.indexOf("informacion del sistema")>=0 ||
-        text.indexOf("información del sistema")>=0 ||
-        text.indexOf("system info")>=0;
-    if(info_intent) {
-        dispatch_tool("system.info",-1,0,false,false);
-        return true;
-    }
-
-    bool on_intent =
-        text.indexOf("enciende")>=0 || text.indexOf("prende")>=0 ||
-        text.indexOf("activa")>=0 || text.indexOf("encender")>=0 ||
-        text.indexOf("prender")>=0 || text.indexOf("activar")>=0 ||
-        (text.indexOf("pon")>=0 && text.indexOf("alto")>=0) ||
-        text.indexOf("nivel alto")>=0;
-    bool off_intent =
-        text.indexOf("apaga")>=0 || text.indexOf("desactiva")>=0 ||
-        text.indexOf("apagar")>=0 || text.indexOf("desactivar")>=0 ||
-        (text.indexOf("pon")>=0 && text.indexOf("bajo")>=0) ||
-        text.indexOf("nivel bajo")>=0;
-    bool read_intent =
-        text.indexOf("lee")>=0 || text.indexOf("consulta")>=0 ||
-        text.indexOf("que valor")>=0 || text.indexOf("qué valor")>=0 ||
-        text.indexOf("estado del pin")>=0 || text.indexOf("estado del gpio")>=0 ||
-        text.indexOf("nivel del pin")>=0 || text.indexOf("nivel del gpio")>=0;
-    bool mentions_pin=text.indexOf("pin")>=0 || text.indexOf("gpio")>=0;
-    bool mentions_led=text.indexOf("led")>=0 || text.indexOf("salida")>=0;
-
-    bool action_verb=on_intent || off_intent ||
-        text.indexOf("mueve")>=0 || text.indexOf("mover")>=0 ||
-        text.indexOf("abre")>=0 || text.indexOf("abrir")>=0 ||
-        text.indexOf("cierra")>=0 || text.indexOf("controla")>=0;
-    bool unsupported_actuator =
-        text.indexOf("motor")>=0 || text.indexOf("servo")>=0 ||
-        text.indexOf("ventilador")>=0 || text.indexOf("bomba")>=0 ||
-        text.indexOf("puerta")>=0;
-    if(action_verb && unsupported_actuator) {
-        dispatch_final_text("Esa función todavía no está habilitada. No he ejecutado ninguna acción.");
-        return true;
-    }
-
-    int intent_count=(on_intent?1:0)+(off_intent?1:0)+(read_intent?1:0);
-    if(intent_count>1) {
-        dispatch_clarify("Haz una sola acción por mensaje: encender, apagar o leer un GPIO.");
-        return true;
-    }
-    if(intent_count==0) return false;
-    if(!mentions_pin && !mentions_led) return false;
-
-    int pin=parse_gpio_pin(text);
-    if(pin==-1) {
-        dispatch_clarify("Indica un solo GPIO permitido: 4, 5, 6 o 7.");
-        return true;
-    }
-    if(pin==-2) {
-        dispatch_clarify("Indica un solo GPIO por mensaje para evitar ejecutar una acción ambigua.");
-        return true;
-    }
-    if(!gpio_allowed((uint8_t)pin)) {
-        dispatch_clarify("Ese GPIO no está habilitado. En esta placa solo están permitidos GPIO 4, 5, 6 y 7.");
-        return true;
-    }
-    if(on_intent || off_intent) {
-        dispatch_tool("gpio.write",pin,on_intent?1:0,true,true);
-        return true;
-    }
-    if(read_intent) {
-        dispatch_tool("gpio.read",pin,0,true,false);
-        return true;
-    }
-    return false;
 }
 
 static void handle_local_command(const String& cmd) {

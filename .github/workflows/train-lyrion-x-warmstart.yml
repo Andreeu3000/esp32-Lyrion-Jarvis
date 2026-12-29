@@ -1,0 +1,103 @@
+name: Fine-tune Lyrion-X for Jarvis
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/lyrion-x-warmstart-jarvis
+    paths:
+      - "training/**"
+      - "firmware/LyrionJarvis/**"
+      - ".github/workflows/train-lyrion-x-warmstart.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  warmstart-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: training/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          python -m pip install -r training/requirements.txt
+
+      - name: Download published Lyrion-X base checkpoint
+        run: |
+          mkdir -p models/base
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/kevinmm44z/esp32-s3-offline-llm-spanish/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin \
+            --output models/base/lyrion_x_q4.bin
+          python - <<'PY'
+          import pathlib, struct
+          p = pathlib.Path("models/base/lyrion_x_q4.bin")
+          b = p.read_bytes()
+          h = struct.unpack("<12I2f2I", b[:64])
+          assert len(b) == 5_182_263, f"Unexpected base size: {len(b)}"
+          assert h[0] == 0x424F534F and h[1] == 1 and h[-1] == len(b)
+          assert (h[2],h[3],h[4],h[5],h[6],h[7],h[8],h[9],h[10]) == (2048,288,896,8,6,2,256,2,3)
+          print("Lyrion-X base checkpoint verified:", len(b), "bytes")
+          PY
+
+      - name: Generate reviewed SFT examples
+        run: python training/generate_sft.py
+
+      - name: Fine-tune from Lyrion-X weights
+        run: |
+          python training/finetune_lyrion_x.py \
+            --base-bin models/base/lyrion_x_q4.bin \
+            --steps 300 \
+            --batch-size 2 \
+            --lr 0.00005 \
+            --threads 2
+
+      - name: Compile the actual C++ inference runtime on host
+        run: |
+          g++ -O3 -std=c++17 -Ifirmware/LyrionJarvis \
+            training/tests/jarvis_host.cpp \
+            firmware/LyrionJarvis/lyrion.cpp \
+            -o /tmp/jarvis-host
+
+      - name: Evaluate exported Q4 model through C++ runtime
+        run: |
+          python training/evaluate_host.py \
+            --model output/lyrion-jarvis-q4.bin \
+            --exe /tmp/jarvis-host \
+            --tokens 64 | tee output/evaluation.txt
+
+      - name: Validate exported model and ESP32 partition size
+        run: |
+          python - <<'PY'
+          import pathlib, struct
+          p = pathlib.Path("output/lyrion-jarvis-q4.bin")
+          b = p.read_bytes()
+          h = struct.unpack("<12I2f2I", b[:64])
+          assert h[0] == 0x424F534F and h[1] == 1 and h[-1] == len(b)
+          assert len(b) <= 8 * 1024 * 1024
+          assert (h[2],h[3],h[4],h[5],h[6],h[7],h[8],h[9],h[10]) == (2048,288,896,8,6,2,256,2,3)
+          print(f"PASS: {len(b):,} bytes; Lyrion-X architecture; fits 0x800000 model partition")
+          PY
+
+      - name: Upload firmware model and evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: lyrion-jarvis-q4-warmstart
+          path: |
+            output/lyrion-jarvis-q4.bin
+            output/tokenizer.json
+            output/model.pt
+            output/evaluation.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -38,6 +38,11 @@ jobs:
         run: python -m unittest discover -s training/tests -v
       - name: Compile ESP32 inference runtime on host
         run: g++ -std=c++17 -Ifirmware/LyrionJarvis -c firmware/LyrionJarvis/lyrion.cpp -o /tmp/lyrion-runtime.o
+      - name: Check tokenizer parity against C++ runtime
+        run: |
+          python training/make_tokenizer_fixture.py
+          g++ -std=c++17 -Ifirmware/LyrionJarvis training/tests/tokenizer_parity.cpp firmware/LyrionJarvis/lyrion.cpp -o /tmp/tokenizer-parity
+          python training/tests/check_tokenizer_parity.py
       - name: Generate seed SFT examples
         run: python training/generate_sft.py
       - name: Train from random initialization

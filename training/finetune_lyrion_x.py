@@ -114,7 +114,9 @@ class Q8Lyrion(torch.nn.Module):
         self.output_weight = Q8Linear(cfg.dim, cfg.vocab_size, bias=False)
 
     def forward(self, ids):
-        x = self.token_embd(ids)
+        # Match the firmware: token embeddings are stored as Q4_0 too.
+        quantized_embedding = fake_q4_weight(self.token_embd.weight)
+        x = F.embedding(ids, quantized_embedding)
         for layer in self.layers:
             x = layer(x)
         return self.output_weight(self.output_norm(x))

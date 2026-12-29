@@ -14,7 +14,94 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from lyrion_jarvis import Config, ByteBPE, Lyrion, OUT
+from lyrion_jarvis import Config, ByteBPE, RMSNorm, OUT
+
+def fake_q8_activation(x):
+    """Straight-through Q8_0 activation quantization used by the ESP32 runtime."""
+    shape = x.shape
+    blocks = x.reshape(*shape[:-1], shape[-1] // 32, 32)
+    amax = blocks.abs().amax(dim=-1, keepdim=True)
+    scale = amax / 127.0
+    safe_scale = torch.where(amax > 0, scale, torch.ones_like(scale))
+    scaled = blocks / safe_scale
+    quant = torch.sign(scaled) * torch.floor(torch.abs(scaled) + 0.5)
+    quant = quant.clamp(-127, 127)
+    restored = (quant * scale).reshape(shape)
+    return x + (restored - x).detach()
+
+
+class Q8Linear(torch.nn.Linear):
+    """Q4-weight runtime equivalent: fake-Q8 activations + trainable F32 weights."""
+    def forward(self, x):
+        return F.linear(fake_q8_activation(x), self.weight, self.bias)
+
+
+class Q8Block(torch.nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        dim = cfg.dim
+        kv_dim = dim * cfg.n_kv_heads // cfg.n_heads
+        self.cfg = cfg
+        self.attn_norm = RMSNorm(dim, cfg.rms_norm_eps)
+        self.ffn_norm = RMSNorm(dim, cfg.rms_norm_eps)
+        self.wq = Q8Linear(dim, dim, bias=False)
+        self.wk = Q8Linear(dim, kv_dim, bias=False)
+        self.wv = Q8Linear(dim, kv_dim, bias=False)
+        self.wo = Q8Linear(dim, dim, bias=False)
+        self.w_gate = Q8Linear(dim, cfg.hidden_dim, bias=False)
+        self.w_up = Q8Linear(dim, cfg.hidden_dim, bias=False)
+        self.w_down = Q8Linear(cfg.hidden_dim, dim, bias=False)
+
+    def forward(self, x):
+        batch, steps, dim = x.shape
+        cfg = self.cfg
+        head_dim = dim // cfg.n_heads
+        z = self.attn_norm(x)
+        q = self.wq(z).view(batch, steps, cfg.n_heads, head_dim).transpose(1, 2)
+        k = self.wk(z).view(batch, steps, cfg.n_kv_heads, head_dim).transpose(1, 2)
+        v = self.wv(z).view(batch, steps, cfg.n_kv_heads, head_dim).transpose(1, 2)
+
+        pos = torch.arange(steps, device=x.device, dtype=torch.float32)
+        inv = cfg.rope_freq_base ** (
+            -torch.arange(0, head_dim, 2, device=x.device).float() / head_dim
+        )
+        angle = pos[:, None] * inv[None, :]
+        cos = angle.cos()[None, None]
+        sin = angle.sin()[None, None]
+
+        def rope(t):
+            even, odd = t[..., 0::2], t[..., 1::2]
+            return torch.stack(
+                (even * cos - odd * sin, even * sin + odd * cos), dim=-1
+            ).flatten(-2)
+
+        q, k = rope(q), rope(k)
+        repeat = cfg.n_heads // cfg.n_kv_heads
+        k = k.repeat_interleave(repeat, dim=1)
+        v = v.repeat_interleave(repeat, dim=1)
+        att = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        x = x + self.wo(att.transpose(1, 2).contiguous().view(batch, steps, dim))
+
+        z = self.ffn_norm(x)
+        hidden = F.silu(self.w_gate(z)) * self.w_up(z)
+        return x + self.w_down(hidden)
+
+
+class Q8Lyrion(torch.nn.Module):
+    """Training graph that mirrors Q4_0 x Q8_0 operations in lyrion.cpp."""
+    def __init__(self, cfg):
+        super().__init__()
+        self.token_embd = torch.nn.Embedding(cfg.vocab_size, cfg.dim)
+        self.layers = torch.nn.ModuleList([Q8Block(cfg) for _ in range(cfg.n_layers)])
+        self.output_norm = RMSNorm(cfg.dim, cfg.rms_norm_eps)
+        self.output_weight = Q8Linear(cfg.dim, cfg.vocab_size, bias=False)
+
+    def forward(self, ids):
+        x = self.token_embd(ids)
+        for layer in self.layers:
+            x = layer(x)
+        return self.output_weight(self.output_norm(x))
+
 
 MAGIC = 0x424F534F
 HEADER = struct.Struct("<12I2f2I")
@@ -54,7 +141,7 @@ def load_osob_q4(path):
     if len(tok.byte_ids) != 256 or "Tú:" not in tok.special_ids or "Lyrion:" not in tok.special_ids:
         raise ValueError("Base tokenizer lacks byte fallback or Lyrion role tokens")
 
-    model = Lyrion(cfg)
+    model = Q8Lyrion(cfg)
     state = model.state_dict()
 
     def take_q4(name, rows, cols):

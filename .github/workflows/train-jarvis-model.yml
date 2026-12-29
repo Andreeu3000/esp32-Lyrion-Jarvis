@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - feature/jarvis-conversation-sft-internal-ram
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       steps:

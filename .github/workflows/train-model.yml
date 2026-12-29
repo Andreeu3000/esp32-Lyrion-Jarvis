@@ -8,15 +8,15 @@ on:
       pretrain_steps:
         description: "Pasos de preentrenamiento (CPU)"
         required: true
-        default: "1000"
+        default: "10"
       sft_steps:
         description: "Pasos de ajuste conversacional"
         required: true
-        default: "300"
+        default: "10"
       batch_size:
         description: "Tamaño de lote"
         required: true
-        default: "4"
+        default: "2"
 permissions:
   contents: read
 jobs:
@@ -43,9 +43,9 @@ jobs:
       - name: Train from random initialization
         run: |
           python training/lyrion_jarvis.py train \
-            --pretrain-steps "${{ inputs.pretrain_steps }}" \
-            --sft-steps "${{ inputs.sft_steps }}" \
-            --batch-size "${{ inputs.batch_size }}" \
+            --pretrain-steps "${{ inputs.pretrain_steps || '10' }}" \
+            --sft-steps "${{ inputs.sft_steps || '10' }}" \
+            --batch-size "${{ inputs.batch_size || '2' }}" \
             --threads 2
       - name: Export Q4 model
         run: python training/lyrion_jarvis.py export

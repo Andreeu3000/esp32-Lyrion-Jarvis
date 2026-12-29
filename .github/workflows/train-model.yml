@@ -31,14 +31,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r training/requirements.txt
+      - name: Validate Python pipeline
+        run: python -m unittest discover -s training/tests -v
+      - name: Compile ESP32 inference runtime on host
+        run: g++ -std=c++17 -Ifirmware/LyrionJarvis -c firmware/LyrionJarvis/lyrion.cpp -o /tmp/lyrion-runtime.o
       - name: Generate seed SFT examples
         run: python training/generate_sft.py
       - name: Train from random initialization
         run: |
           python training/lyrion_jarvis.py train \
-            --pretrain-steps "\${{ inputs.pretrain_steps }}" \
-            --sft-steps "\${{ inputs.sft_steps }}" \
-            --batch-size "\${{ inputs.batch_size }}" \
+            --pretrain-steps "${{ inputs.pretrain_steps }}" \
+            --sft-steps "${{ inputs.sft_steps }}" \
+            --batch-size "${{ inputs.batch_size }}" \
             --threads 2
       - name: Export Q4 model
         run: python training/lyrion_jarvis.py export

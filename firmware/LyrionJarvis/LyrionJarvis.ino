@@ -279,8 +279,10 @@ void loop() {
         float matmul_ms=(float)perf.matmul_us/(float)perf.forward_calls/1000.0f;
         float quant_ms=(float)perf.quant_us/(float)perf.forward_calls/1000.0f;
         float other_ms=forward_ms-matmul_ms-quant_ms;
-        Serial.printf("[perf] forward=%.2f ms/token | matmul=%.2f | quant=%.2f | other=%.2f | matmuls=%u\\n",
-            forward_ms,matmul_ms,quant_ms,other_ms,(unsigned)perf.matmul_calls);
+        float tokenize_ms=(float)perf.tokenize_us/1000.0f;
+        float sample_ms=generated>0?(float)perf.sample_us/(float)generated/1000.0f:0.0f;
+        Serial.printf("[perf] forward=%.2f ms/pass | matmul=%.2f | quant=%.2f | other=%.2f | tokenizer=%.2f ms/prompt | sampler=%.2f ms/token | matmuls=%u\\n",
+            forward_ms,matmul_ms,quant_ms,other_ms,tokenize_ms,sample_ms,(unsigned)perf.matmul_calls);
     }
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");

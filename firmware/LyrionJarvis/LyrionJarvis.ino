@@ -1,7 +1,7 @@
 /*
  * Lyrion-Jarvis ESP32-S3 N16R8
  * Runtime: Lyrion-X upstream C++ inference engine.
- * JSON is accumulated completely before parsing; tools are firmware-allowlisted.
+ * Conversational-only build: the JSON output accepts final/clarify, never tool calls.
  */
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -184,8 +184,8 @@ static String build_prompt(const String& user_text) {
     prompt.reserve(user_text.length()+320);
     prompt += "Eres Lyrion-Jarvis, un asistente tecnológico profesional. ";
     prompt += "Habla en español correcto, natural y conversacional. ";
-    prompt += "Responde con claridad, precisión y criterio; evita frases genericas y relleno. ";
-    prompt += "Explica los temas tecnicos de forma ordenada y práctica. ";
+    prompt += "Responde con claridad, precisión y criterio; evita frases genéricas y relleno. ";
+    prompt += "Explica los temas técnicos de forma ordenada y práctica. ";
     prompt += "No inventes datos: reconoce con honestidad lo que no sabes. ";
     prompt += "No generes etiquetas, llamadas a herramientas, JSON ni comandos. ";
     prompt += "Usa el intercambio anterior como contexto cuando sea relevante. ";
@@ -276,9 +276,14 @@ void loop() {
     else {
         String remembered_user=line;
         String remembered_reply=g_output;
-        if(remembered_user.length()>80) remembered_user=remembered_user.substring(0,80);
-        if(remembered_reply.length()>120)
-            remembered_reply=remembered_reply.substring(remembered_reply.length()-120);
+        size_t user_len=remembered_user.length()>80?80:remembered_user.length();
+        while(user_len>0 && user_len<remembered_user.length() &&
+              (((uint8_t)remembered_user[user_len] & 0xC0)==0x80)) user_len--;
+        remembered_user=remembered_user.substring(0,user_len);
+        size_t reply_start=remembered_reply.length()>120?remembered_reply.length()-120:0;
+        while(reply_start<remembered_reply.length() &&
+              (((uint8_t)remembered_reply[reply_start] & 0xC0)==0x80)) reply_start++;
+        remembered_reply=remembered_reply.substring(reply_start);
         g_previous_turn="Tú: "+remembered_user+"\nLyrion: "+remembered_reply+"\n";
         dispatch_final_text(g_output);
     }

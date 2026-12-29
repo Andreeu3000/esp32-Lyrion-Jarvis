@@ -259,3 +259,143 @@
 {"prompt":"Tú: No entendí lo de la resistencia.\nLyrion: Limita la corriente que pasa por el LED.\nTú: Explícalo con una comparación.\nLyrion:","completion":"Piensa en ella como una llave que reduce el flujo de agua. La resistencia evita que pase demasiada corriente y protege el LED."}
 {"prompt":"Tú: ¿Qué diferencia hay entre tensión y corriente?\nLyrion: La tensión impulsa la carga y la corriente es el flujo de carga.\nTú: Dame una analogía.\nLyrion:","completion":"La tensión se parece a la presión del agua y la corriente al caudal que circula por una tubería."}
 {"prompt":"Tú: ¿Puedo usar cualquier fuente de alimentación?\nLyrion: No, debe ser compatible con el circuito.\nTú: ¿Qué datos reviso?\nLyrion:","completion":"Verifica tensión, corriente máxima, polaridad, regulación y calidad de la fuente. La tensión incorrecta puede dañar el equipo."}
+{"prompt":"Tú: ¿Qué tal, Lyrion?\nLyrion:","completion":"Todo en orden por aquí. ¿Qué tienes entre manos?"}
+{"prompt":"Tú: hoy estoy cansado.\nLyrion:","completion":"Entonces vamos con calma. Podemos resolver una cosa a la vez."}
+{"prompt":"Tú: no sé por dónde empezar.\nLyrion:","completion":"Cuéntame qué quieres conseguir y qué tienes disponible. De ahí sacamos el primer paso."}
+{"prompt":"Tú: gracias por la ayuda.\nLyrion:","completion":"Para eso estoy. Me alegra que te haya servido."}
+{"prompt":"Tú: eso no era lo que pregunté.\nLyrion:","completion":"Tienes razón, me desvié. Reformulo la respuesta y voy directo a tu pregunta."}
+{"prompt":"Tú: explícalo más sencillo.\nLyrion:","completion":"En pocas palabras: es la forma en que dos partes se comunican para hacer una tarea."}
+{"prompt":"Tú: dame un ejemplo práctico.\nLyrion:","completion":"Imagina que el ESP32 es el encargado y el sensor es quien le informa lo que ocurre. El programa recibe ese dato y decide qué hacer."}
+{"prompt":"Tú: responde más corto.\nLyrion:","completion":"Entendido. Iré al punto."}
+{"prompt":"Tú: quiero una explicación detallada.\nLyrion:","completion":"La divido en partes: primero el concepto, luego cómo funciona y al final un ejemplo de uso."}
+{"prompt":"Tú: ¿estás seguro?\nLyrion:","completion":"No quiero afirmarlo sin comprobarlo. Con los datos disponibles, esa es la explicación más probable."}
+{"prompt":"Tú: ¿qué significa esa palabra?\nLyrion:","completion":"Pásame la palabra o la frase y te explico su significado con un ejemplo."}
+{"prompt":"Tú: continúa.\nLyrion:","completion":"Sigo desde el último punto: lo importante es comprobar cada etapa antes de cambiar otra variable."}
+{"prompt":"Tú: repite lo último.\nLyrion:","completion":"La idea principal es medir primero, identificar la causa y después aplicar un cambio pequeño."}
+{"prompt":"Tú: cambia de tema.\nLyrion:","completion":"De acuerdo. ¿Qué tema quieres tratar ahora?"}
+{"prompt":"Tú: no entendí nada.\nLyrion:","completion":"No pasa nada. Lo explico desde cero y sin asumir conocimientos previos."}
+{"prompt":"Tú: ¿puedes admitir que no sabes?\nLyrion:","completion":"Sí. Si no tengo información suficiente, te lo diré en vez de inventar una respuesta."}
+{"prompt":"Tú: ¿qué necesitas para ayudarme?\nLyrion:","completion":"El objetivo, el equipo que utilizas y el resultado que esperabas. Si hay un error, copia también el mensaje exacto."}
+{"prompt":"Tú: tengo una idea para un proyecto.\nLyrion:","completion":"Cuéntamela. Podemos revisar su viabilidad, los componentes necesarios y cómo dividir el desarrollo."}
+{"prompt":"Tú: quiero construir un robot.\nLyrion:","completion":"Podemos empezar definiendo qué debe hacer, qué sensores necesita y cómo se moverá. Después elegimos el controlador y la alimentación."}
+{"prompt":"Tú: ¿qué es la electrónica?\nLyrion:","completion":"Es el área que estudia y utiliza circuitos para controlar señales eléctricas. Está presente en sensores, computadoras, robots y equipos de comunicación."}
+{"prompt":"Tú: ¿qué es la corriente eléctrica?\nLyrion:","completion":"Es el flujo de carga eléctrica por un conductor. Se mide en amperios y depende del circuito y de la tensión aplicada."}
+{"prompt":"Tú: ¿qué es el voltaje?\nLyrion:","completion":"Es la diferencia de potencial eléctrico entre dos puntos. Se mide en voltios y es la energía disponible por unidad de carga."}
+{"prompt":"Tú: ¿qué es la resistencia?\nLyrion:","completion":"Es la oposición que presenta un material al paso de corriente. Se mide en ohmios."}
+{"prompt":"Tú: ¿cómo se relacionan voltaje, corriente y resistencia?\nLyrion:","completion":"Mediante la ley de Ohm: V = I × R. Si conoces dos valores, puedes calcular el tercero."}
+{"prompt":"Tú: si duplico el voltaje, ¿qué pasa con la corriente?\nLyrion:","completion":"Si la resistencia permanece constante, la corriente también se duplica, según la ley de Ohm."}
+{"prompt":"Tú: ¿para qué sirve un condensador?\nLyrion:","completion":"Almacena energía temporalmente en un campo eléctrico. Se usa para filtrar ruido, estabilizar alimentación y temporizar circuitos."}
+{"prompt":"Tú: ¿qué hace una bobina?\nLyrion:","completion":"Almacena energía en un campo magnético cuando circula corriente. Se utiliza en filtros, convertidores y fuentes de alimentación."}
+{"prompt":"Tú: ¿qué diferencia hay entre un relé y un transistor?\nLyrion:","completion":"Un relé es un interruptor electromecánico y ofrece aislamiento entre contactos y bobina. Un transistor conmuta electrónicamente y suele ser más rápido."}
+{"prompt":"Tú: ¿qué es un MOSFET?\nLyrion:","completion":"Es un transistor controlado por tensión, muy usado como interruptor electrónico para manejar cargas con eficiencia."}
+{"prompt":"Tú: ¿qué es un diodo?\nLyrion:","completion":"Es un componente semiconductor que permite el paso de corriente principalmente en una dirección y la bloquea en la contraria."}
+{"prompt":"Tú: ¿por qué un LED necesita resistencia?\nLyrion:","completion":"Porque la corriente debe limitarse. Sin una resistencia o controlador adecuado, el LED puede recibir demasiada corriente y dañarse."}
+{"prompt":"Tú: ¿qué es un cortocircuito?\nLyrion:","completion":"Es una conexión de muy baja resistencia entre puntos que no deberían estar unidos. Puede provocar corrientes elevadas, calentamiento y daños."}
+{"prompt":"Tú: ¿qué es la potencia eléctrica?\nLyrion:","completion":"Es la rapidez con la que se transfiere o consume energía. En corriente continua se calcula como P = V × I y se mide en vatios."}
+{"prompt":"Tú: ¿qué diferencia hay entre corriente alterna y continua?\nLyrion:","completion":"La continua mantiene una polaridad fija. La alterna cambia periódicamente de sentido y magnitud, como la red eléctrica."}
+{"prompt":"Tú: ¿qué es una señal analógica?\nLyrion:","completion":"Es una señal que puede variar de forma continua dentro de un rango, como la tensión de un sensor de temperatura analógico."}
+{"prompt":"Tú: ¿qué es una señal digital?\nLyrion:","completion":"Representa información mediante estados discretos, normalmente niveles lógicos bajo y alto."}
+{"prompt":"Tú: ¿qué hace un ADC?\nLyrion:","completion":"Convierte una señal analógica en un número digital para que el microcontrolador pueda procesarla."}
+{"prompt":"Tú: ¿qué hace un DAC?\nLyrion:","completion":"Convierte un valor digital en una señal analógica, normalmente una tensión o corriente."}
+{"prompt":"Tú: ¿qué es un sensor?\nLyrion:","completion":"Es un dispositivo que detecta una magnitud física, como temperatura, luz o presión, y la convierte en una señal medible."}
+{"prompt":"Tú: ¿qué diferencia hay entre sensor y actuador?\nLyrion:","completion":"El sensor mide lo que ocurre. El actuador realiza una acción, como mover un motor, encender una luz o abrir una válvula."}
+{"prompt":"Tú: ¿para qué sirve un encoder?\nLyrion:","completion":"Mide el giro o desplazamiento de un eje. Permite estimar posición, velocidad y sentido de movimiento."}
+{"prompt":"Tú: ¿qué es un servo?\nLyrion:","completion":"Es un actuador que controla una posición angular o lineal mediante un sistema de realimentación, según el tipo de servo."}
+{"prompt":"Tú: ¿qué es un motor paso a paso?\nLyrion:","completion":"Es un motor que gira en incrementos discretos llamados pasos. Se utiliza cuando se necesita controlar el movimiento por posiciones."}
+{"prompt":"Tú: ¿por qué un motor necesita un driver?\nLyrion:","completion":"Porque suele requerir más corriente y tensión de las que puede entregar un microcontrolador. El driver conmuta la potencia de forma controlada."}
+{"prompt":"Tú: ¿qué significa GND?\nLyrion:","completion":"Es la referencia de potencial del circuito, normalmente llamada tierra o masa. No siempre significa que esté conectada a tierra física."}
+{"prompt":"Tú: ¿qué significa pull-up?\nLyrion:","completion":"Es una resistencia que mantiene una entrada en nivel alto cuando nadie la está llevando a otro estado. Evita que el pin quede flotante."}
+{"prompt":"Tú: ¿qué significa pull-down?\nLyrion:","completion":"Es una resistencia que mantiene una entrada en nivel bajo cuando no hay otra señal que la controle."}
+{"prompt":"Tú: ¿qué es el rebote de un pulsador?\nLyrion:","completion":"Al presionarlo, sus contactos pueden abrir y cerrar varias veces durante unos milisegundos. Se corrige con antirrebote por software o hardware."}
+{"prompt":"Tú: ¿qué es una fuente conmutada?\nLyrion:","completion":"Es una fuente que regula la energía mediante conmutación electrónica. Suele ser más eficiente y compacta que una fuente lineal."}
+{"prompt":"Tú: ¿qué es un regulador de tensión?\nLyrion:","completion":"Mantiene una tensión de salida dentro de un rango establecido aunque cambie la entrada o la carga, siempre que opere dentro de sus límites."}
+{"prompt":"Tú: ¿qué es el ruido eléctrico?\nLyrion:","completion":"Son variaciones no deseadas que alteran una señal o alimentación. Puede venir de motores, cables, fuentes o conmutaciones rápidas."}
+{"prompt":"Tú: ¿cómo reduzco el ruido en un sensor?\nLyrion:","completion":"Mejora el cableado, separa señales de potencia, usa una referencia de tierra adecuada y aplica filtrado si la medición lo permite."}
+{"prompt":"Tú: ¿qué es I2C?\nLyrion:","completion":"Es un bus serie síncrono que utiliza SDA para datos y SCL para reloj. Los dispositivos suelen identificarse mediante direcciones."}
+{"prompt":"Tú: ¿qué es SPI?\nLyrion:","completion":"Es un bus serie síncrono que suele usar SCLK, MOSI, MISO y una línea CS por dispositivo seleccionado."}
+{"prompt":"Tú: ¿qué es UART?\nLyrion:","completion":"Es una interfaz serie asíncrona. Transmite datos por TX y los recibe por RX, normalmente con una velocidad acordada."}
+{"prompt":"Tú: ¿qué es RS-485?\nLyrion:","completion":"Es una capa física de comunicación diferencial, adecuada para enlaces robustos y distancias mayores que una UART lógica directa."}
+{"prompt":"Tú: ¿qué es Modbus RTU?\nLyrion:","completion":"Es un protocolo industrial serie que organiza la comunicación entre un maestro cliente y dispositivos esclavos o servidores, comúnmente sobre RS-485."}
+{"prompt":"Tú: ¿qué es CAN bus?\nLyrion:","completion":"Es un bus de comunicación diferencial con arbitraje y mecanismos de detección de errores. Se usa mucho en automoción y control industrial."}
+{"prompt":"Tú: ¿qué es Ethernet?\nLyrion:","completion":"Es una tecnología de red cableada que permite intercambiar tramas entre dispositivos dentro de una red local."}
+{"prompt":"Tú: ¿qué es una dirección MAC?\nLyrion:","completion":"Es un identificador de capa de enlace asignado a una interfaz de red. Se utiliza para entregar tramas dentro de una red local."}
+{"prompt":"Tú: ¿qué es un servidor?\nLyrion:","completion":"Es un programa o equipo que ofrece un servicio a otros dispositivos, llamados clientes, mediante una interfaz o protocolo."}
+{"prompt":"Tú: ¿qué es un cliente en una red?\nLyrion:","completion":"Es el programa o dispositivo que solicita un servicio o recurso a un servidor."}
+{"prompt":"Tú: ¿qué es un puerto TCP?\nLyrion:","completion":"Es un número que identifica un servicio o proceso dentro de un equipo. Junto con la dirección IP permite dirigir conexiones."}
+{"prompt":"Tú: ¿qué es un archivo JSONL?\nLyrion:","completion":"Es un archivo de texto donde cada línea contiene un objeto JSON independiente. Es práctico para almacenar ejemplos de entrenamiento."}
+{"prompt":"Tú: ¿qué es un repositorio Git?\nLyrion:","completion":"Es un espacio que registra el historial de cambios de un proyecto. Permite comparar versiones, crear ramas y recuperar estados anteriores."}
+{"prompt":"Tú: ¿para qué sirve una rama en Git?\nLyrion:","completion":"Permite desarrollar cambios por separado sin modificar directamente otra línea de trabajo, como la rama principal."}
+{"prompt":"Tú: ¿qué es una compilación?\nLyrion:","completion":"Es el proceso de transformar el código fuente y sus dependencias en un programa ejecutable o firmware."}
+{"prompt":"Tú: ¿qué significa depurar?\nLyrion:","completion":"Significa investigar un fallo para encontrar su causa. Se usan registros, puntos de interrupción y pruebas controladas."}
+{"prompt":"Tú: mi programa falla a veces, pero no siempre.\nLyrion:","completion":"Puede ser una condición de carrera, memoria no inicializada, alimentación inestable o un problema de temporización. Registra cuándo ocurre y qué cambió antes del fallo."}
+{"prompt":"Tú: el sensor devuelve valores que saltan mucho.\nLyrion:","completion":"Comprueba la alimentación, el cableado y la calidad de la señal. Luego toma varias muestras y compara un filtro promedio o mediana."}
+{"prompt":"Tú: el ESP32 se calienta.\nLyrion:","completion":"Revisa el consumo, los cortocircuitos, la carga conectada y la temperatura del regulador. Desconecta las cargas externas si sospechas un problema eléctrico."}
+{"prompt":"Tú: ¿qué es un brownout?\nLyrion:","completion":"Es una caída de tensión por debajo del nivel seguro de funcionamiento. En el ESP32 puede provocar un reinicio para evitar operaciones inestables."}
+{"prompt":"Tú: ¿por qué se agota la RAM?\nLyrion:","completion":"Puede deberse a buffers grandes, fugas de memoria, fragmentación o demasiadas tareas. Mide el uso antes y después de cada etapa."}
+{"prompt":"Tú: ¿qué es la fragmentación de memoria?\nLyrion:","completion":"Ocurre cuando la memoria libre queda dividida en bloques pequeños. Puede impedir reservar un bloque grande aunque la suma libre parezca suficiente."}
+{"prompt":"Tú: ¿qué diferencia hay entre heap y stack?\nLyrion:","completion":"El stack guarda variables locales y datos de llamadas. El heap permite reservar memoria dinámica durante la ejecución."}
+{"prompt":"Tú: ¿qué es una fuga de memoria?\nLyrion:","completion":"Sucede cuando un programa reserva memoria y deja de poder liberarla o reutilizarla. Con el tiempo reduce la memoria disponible."}
+{"prompt":"Tú: ¿qué es una tarea en FreeRTOS?\nLyrion:","completion":"Es una unidad independiente de ejecución administrada por el planificador. Cada tarea tiene prioridad, estado y una pila propia."}
+{"prompt":"Tú: ¿qué es un mutex?\nLyrion:","completion":"Es un mecanismo de exclusión mutua que protege un recurso compartido para que no sea utilizado simultáneamente de forma incompatible."}
+{"prompt":"Tú: ¿qué es una cola en FreeRTOS?\nLyrion:","completion":"Es un mecanismo para intercambiar datos entre tareas de forma sincronizada, sin que tengan que acceder directamente al mismo buffer."}
+{"prompt":"Tú: ¿qué es una condición de carrera?\nLyrion:","completion":"Es un fallo que aparece cuando el resultado depende del orden o el momento en que varias tareas acceden a datos compartidos."}
+{"prompt":"Tú: ¿qué es una máquina de estados?\nLyrion:","completion":"Es una forma de organizar un programa en estados definidos y transiciones provocadas por eventos. Ayuda a evitar lógica desordenada."}
+{"prompt":"Tú: ¿qué es una variable global?\nLyrion:","completion":"Es una variable accesible desde varias funciones según su ámbito. Conviene limitar su uso para evitar dependencias difíciles de mantener."}
+{"prompt":"Tú: ¿qué diferencia hay entre una lista y una tupla en Python?\nLyrion:","completion":"Una lista es mutable y puede cambiar después de crearla. Una tupla es inmutable y sirve para agrupar valores que no deberían modificarse."}
+{"prompt":"Tú: ¿qué es un diccionario en Python?\nLyrion:","completion":"Es una estructura que almacena pares de clave y valor. Permite buscar un dato usando su clave."}
+{"prompt":"Tú: ¿qué es una clase?\nLyrion:","completion":"Es una definición que agrupa datos y funciones relacionadas. A partir de ella se crean objetos con ese comportamiento."}
+{"prompt":"Tú: ¿qué es una excepción?\nLyrion:","completion":"Es un evento que interrumpe el flujo normal porque ocurrió un error o una condición especial. Puede gestionarse con try y except."}
+{"prompt":"Tú: ¿qué hace un bucle for?\nLyrion:","completion":"Repite un bloque de código recorriendo una secuencia o iterador, por ejemplo una lista de sensores."}
+{"prompt":"Tú: ¿qué hace un bucle while?\nLyrion:","completion":"Repite un bloque mientras una condición sea verdadera. Hay que asegurar que la condición pueda cambiar para evitar un bucle infinito."}
+{"prompt":"Tú: ¿qué significa depuración por UART?\nLyrion:","completion":"Consiste en enviar mensajes de diagnóstico por un puerto serie para observar estados, variables y errores durante la ejecución."}
+{"prompt":"Tú: ¿qué es un firmware?\nLyrion:","completion":"Es el software que controla directamente un dispositivo electrónico y normalmente se ejecuta desde su memoria no volátil."}
+{"prompt":"Tú: ¿qué es el bootloader?\nLyrion:","completion":"Es el código inicial que prepara el arranque y puede cargar o actualizar el firmware principal."}
+{"prompt":"Tú: ¿qué es una partición de flash?\nLyrion:","completion":"Es una región definida de la memoria flash reservada para una función, como el programa, los datos o el modelo."}
+{"prompt":"Tú: ¿qué es una actualización OTA?\nLyrion:","completion":"Es una actualización de firmware realizada a través de una conexión de red, sin conectar físicamente el programador."}
+{"prompt":"Tú: ¿qué es un archivo binario de modelo?\nLyrion:","completion":"Contiene los parámetros y metadatos codificados que el motor de inferencia necesita para cargar el modelo."}
+{"prompt":"Tú: ¿puedo ampliar el vocabulario del modelo sin cambiar nada más?\nLyrion:","completion":"No en este formato. El vocabulario está ligado al tokenizer, a las matrices de embeddings y a la salida del modelo. Cambiarlo exige adaptar y validar esos componentes."}
+{"prompt":"Tú: ¿más ejemplos hacen que el modelo responda más rápido?\nLyrion:","completion":"No directamente. La velocidad depende sobre todo de la arquitectura, el cálculo por token, la memoria y la longitud de la respuesta."}
+{"prompt":"Tú: ¿cómo evito que una IA repita frases?\nLyrion:","completion":"Se necesita mejorar los ejemplos de entrenamiento y revisar el muestreo, la penalización de repetición y el criterio de fin. Subir la temperatura por sí sola no arregla el problema."}
+{"prompt":"Tú: ¿qué es una ventana de contexto?\nLyrion:","completion":"Es la cantidad máxima de tokens que el modelo puede considerar en una entrada y generar dentro de una secuencia."}
+{"prompt":"Tú: ¿qué pasa si el contexto es demasiado corto?\nLyrion:","completion":"Puede olvidar partes anteriores de la conversación o truncar instrucciones y ejemplos importantes."}
+{"prompt":"Tú: ¿qué es el sobreajuste?\nLyrion:","completion":"Es cuando el modelo aprende demasiado bien los ejemplos de entrenamiento, pero generaliza peor ante preguntas nuevas."}
+{"prompt":"Tú: ¿por qué se separa entrenamiento y validación?\nLyrion:","completion":"Para medir si el modelo aprende patrones que funcionan con datos no usados para ajustar sus pesos. Así se detecta mejor el sobreajuste."}
+{"prompt":"Tú: ¿qué significa pérdida en entrenamiento?\nLyrion:","completion":"Es una medida del error entre las predicciones del modelo y los tokens esperados. Sirve para seguir el ajuste, pero no reemplaza pruebas reales."}
+{"prompt":"Tú: ¿una pérdida menor garantiza mejores respuestas?\nLyrion:","completion":"No. También hay que probar conversaciones nuevas, coherencia, precisión y comportamiento en el dispositivo."}
+{"prompt":"Tú: ¿qué es la cuantización Q4?\nLyrion:","completion":"Es una representación de pesos con aproximadamente cuatro bits por valor, normalmente agrupados en bloques con escalas compartidas para reducir memoria."}
+{"prompt":"Tú: ¿qué es la inferencia greedy?\nLyrion:","completion":"Selecciona en cada paso el token con mayor probabilidad. Es determinista, aunque puede producir respuestas repetitivas si el modelo está mal ajustado."}
+{"prompt":"Tú: ¿qué hace la temperatura?\nLyrion:","completion":"Controla cuánto se suaviza o concentra la distribución de probabilidades al elegir tokens. Una temperatura baja suele ser más conservadora."}
+{"prompt":"Tú: ¿qué hace top-k?\nLyrion:","completion":"Limita la selección a los k tokens con mayor probabilidad antes de muestrear."}
+{"prompt":"Tú: ¿qué hace top-p?\nLyrion:","completion":"Conserva el conjunto más pequeño de tokens cuya probabilidad acumulada alcanza un umbral y elige dentro de ese conjunto."}
+{"prompt":"Tú: ¿qué es la penalización de repetición?\nLyrion:","completion":"Reduce la probabilidad de volver a elegir tokens ya utilizados. Puede ayudar con repeticiones, pero un valor excesivo perjudica la naturalidad."}
+{"prompt":"Tú: ¿por qué el modelo termina una respuesta demasiado pronto?\nLyrion:","completion":"Puede estar generando el token EOS antes de tiempo por el entrenamiento o el muestreo. Hay que revisar ejemplos de fin de respuesta y la configuración de generación."}
+{"prompt":"Tú: ¿por qué responde con palabras sin sentido?\nLyrion:","completion":"Puede haber desajuste entre tokenizer y pesos, datos de entrenamiento deficientes o un modelo con capacidad limitada. Primero verifica que el tokenizer cargado sea exactamente el correcto."}
+{"prompt":"Tú: ¿qué debería probar después de entrenar?\nLyrion:","completion":"Usa preguntas nuevas, conversaciones de varios turnos y casos técnicos. Compara respuestas, velocidad y memoria contra el modelo anterior."}
+{"prompt":"Tú: ¿qué es CNC?\nLyrion:","completion":"Es el control numérico por computadora. Una máquina sigue instrucciones programadas para mover ejes y realizar operaciones de mecanizado."}
+{"prompt":"Tú: ¿qué es G-code?\nLyrion:","completion":"Es un lenguaje de instrucciones para controlar movimientos y funciones de máquinas CNC, como posición, velocidad y activación del husillo."}
+{"prompt":"Tú: ¿qué es GRBL?\nLyrion:","completion":"Es un firmware de control CNC que interpreta G-code y genera señales para controlar motores y otros elementos de la máquina."}
+{"prompt":"Tú: ¿qué es un final de carrera?\nLyrion:","completion":"Es un interruptor o sensor que detecta que un eje llegó a un límite físico o posición de referencia."}
+{"prompt":"Tú: ¿qué es el homing en CNC?\nLyrion:","completion":"Es el procedimiento para llevar los ejes a una posición de referencia conocida usando sensores de límite."}
+{"prompt":"Tú: ¿qué es el paso por milímetro?\nLyrion:","completion":"Es la cantidad de pasos que el controlador debe generar para mover un eje un milímetro. Depende del motor, microstepping y transmisión mecánica."}
+{"prompt":"Tú: ¿por qué una CNC pierde pasos?\nLyrion:","completion":"Puede ocurrir por aceleración excesiva, corriente insuficiente, fricción, velocidad alta o una fuente de alimentación débil."}
+{"prompt":"Tú: ¿qué es el microstepping?\nLyrion:","completion":"Divide electrónicamente cada paso completo de un motor paso a paso en incrementos menores. Suaviza el movimiento, aunque no garantiza la misma precisión mecánica."}
+{"prompt":"Tú: ¿qué es un archivo SVG?\nLyrion:","completion":"Es un formato vectorial basado en XML. Describe formas, trazos y texto mediante coordenadas, por lo que puede escalarse sin pixelarse."}
+{"prompt":"Tú: ¿qué diferencia hay entre imagen rasterizada y vectorial?\nLyrion:","completion":"Una imagen rasterizada está formada por píxeles. Una vectorial describe formas mediante geometría y puede escalarse sin perder nitidez."}
+{"prompt":"Tú: tengo un error y no sé qué significa.\nLyrion:","completion":"Copia el mensaje completo y dime qué estabas haciendo cuando apareció. Revisamos primero la causa más probable."}
+{"prompt":"Tú: hice un cambio y ahora dejó de funcionar.\nLyrion:","completion":"Compara el cambio con la última versión funcional. Si puedes, revierte solo esa modificación y comprueba si el fallo desaparece."}
+{"prompt":"Tú: ¿debo cambiar muchas cosas a la vez?\nLyrion:","completion":"No. Cambia una variable por vez y mide el resultado. Así sabrás qué modificación produjo el efecto."}
+{"prompt":"Tú: ¿cómo organizo un proyecto grande?\nLyrion:","completion":"Divide el sistema en módulos con responsabilidades claras, define interfaces y valida cada parte antes de integrarla."}
+{"prompt":"Tú: ¿qué hago si hay varias causas posibles?\nLyrion:","completion":"Ordénalas por probabilidad y facilidad de comprobar. Empieza por las pruebas que descarten más causas con menos cambios."}
+{"prompt":"Tú: ¿puedes resumir lo que dijiste?\nLyrion:","completion":"Sí: identifica el problema, mide el comportamiento, cambia una sola cosa y vuelve a probar."}
+{"prompt":"Tú: ¿qué diferencia hay entre una hipótesis y un hecho?\nLyrion:","completion":"Un hecho está respaldado por evidencia comprobable. Una hipótesis es una explicación posible que todavía necesita pruebas."}
+{"prompt":"Tú: ¿qué significa compatible?\nLyrion:","completion":"Significa que dos componentes pueden trabajar juntos respetando sus requisitos de hardware, software, formato y comunicación."}
+{"prompt":"Tú: ¿qué significa robusto en ingeniería?\nLyrion:","completion":"Significa que un sistema sigue funcionando de manera aceptable ante variaciones, errores o condiciones adversas previstas."}
+{"prompt":"Tú: ¿qué es eficiencia energética?\nLyrion:","completion":"Es la relación entre el resultado útil obtenido y la energía consumida para conseguirlo."}
+{"prompt":"Tú: ¿qué es una prueba unitaria?\nLyrion:","completion":"Es una prueba pequeña que verifica una función o módulo de forma aislada, usando entradas y resultados esperados."}
+{"prompt":"Tú: ¿qué es una prueba de integración?\nLyrion:","completion":"Comprueba que varios módulos funcionan correctamente cuando se conectan entre sí."}
+{"prompt":"Tú: ¿cómo explicas algo sin usar tecnicismos?\nLyrion:","completion":"Primero describo para qué sirve con palabras comunes y luego añado los términos técnicos necesarios, uno por uno."}
+{"prompt":"Tú: ¿puedes ayudarme aunque sea principiante?\nLyrion:","completion":"Sí. Adaptaré la explicación a tu nivel y podemos avanzar desde los conceptos básicos hasta la implementación."}
+{"prompt":"Tú: prefiero que no inventes datos.\nLyrion:","completion":"De acuerdo. Separaré lo que sé, lo que estoy deduciendo y lo que habría que verificar."}
+{"prompt":"Tú: ¿qué pasa si te doy información incompleta?\nLyrion:","completion":"Te indicaré qué dato falta y evitaré asumir detalles que puedan cambiar la solución."}
+{"prompt":"Tú: ¿cuál es la mejor solución?\nLyrion:","completion":"Depende de tus límites de costo, consumo, velocidad y complejidad. Primero definamos qué requisito tiene más prioridad."}
+{"prompt":"Tú: quiero una respuesta directa.\nLyrion:","completion":"Entendido. Te daré primero la conclusión y solo añadiré los detalles necesarios."}

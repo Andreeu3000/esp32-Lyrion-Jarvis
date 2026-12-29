@@ -175,13 +175,33 @@ static void esp_matmul_worker(void* arg) {
     vTaskDelete(nullptr);
 }
 
-static void ensure_worker_started() {
-    if (g_worker_task != nullptr) return;
-    g_job_sem  = xSemaphoreCreateBinary();
-    g_done_sem = xSemaphoreCreateBinary();
+static bool ensure_worker_started() {
+    if (g_worker_task != nullptr && g_job_sem != nullptr && g_done_sem != nullptr) {
+        return true;
+    }
+    if (g_job_sem == nullptr) g_job_sem = xSemaphoreCreateBinary();
+    if (g_done_sem == nullptr) g_done_sem = xSemaphoreCreateBinary();
+    if (g_job_sem == nullptr || g_done_sem == nullptr) {
+        if (g_job_sem) vSemaphoreDelete(g_job_sem);
+        if (g_done_sem) vSemaphoreDelete(g_done_sem);
+        g_job_sem = nullptr;
+        g_done_sem = nullptr;
+        return false;
+    }
+
     g_worker_stop = false;
-    // Pin worker to Core 0 (Arduino loop() runs on Core 1)
-    xTaskCreatePinnedToCore(esp_matmul_worker, "oso_mm", 4096, nullptr, 1, &g_worker_task, 0);
+    // Pin worker to Core 0 (Arduino loop() runs on Core 1).
+    BaseType_t created = xTaskCreatePinnedToCore(
+        esp_matmul_worker, "oso_mm", 4096, nullptr, 1, &g_worker_task, 0);
+    if (created != pdPASS) {
+        g_worker_task = nullptr;
+        vSemaphoreDelete(g_job_sem);
+        vSemaphoreDelete(g_done_sem);
+        g_job_sem = nullptr;
+        g_done_sem = nullptr;
+        return false;
+    }
+    return true;
 }
 #endif
 
@@ -190,8 +210,7 @@ static void matmul_q4_q8(float* out, const OsoBlockQ4_0* w, const float* x,
     quantize_row_q8_0(x, qx, in_dim);
 
 #ifdef ARDUINO
-    if (out_dim >= 128) {
-        ensure_worker_started();
+    if (out_dim >= 128 && ensure_worker_started()) {
         int mid = out_dim / 2;
         g_job.out     = out;
         g_job.w       = w;

@@ -83,7 +83,7 @@ jobs:
       - name: Compile ESP32-S3 firmware with production flash settings
         run: |
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,FlashFreq=80,PSRAM=opi,PartitionScheme=custom,CPUFreq=240 \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,PSRAM=opi,PartitionScheme=custom,CPUFreq=240 \
             firmware/LyrionJarvis
 
       - name: Package the known-good pretrained model

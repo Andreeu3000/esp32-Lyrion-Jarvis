@@ -69,6 +69,21 @@ jobs:
       - name: Smoke-test original Lyrion-X chat runtime
         run: python training/tests/check_base_runtime.py
 
+      - name: Install Arduino CLI, ESP32 core and ArduinoJson
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh
+          echo "$GITHUB_WORKSPACE/bin" >> "$GITHUB_PATH"
+          arduino-cli config init
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.6
+          arduino-cli lib install ArduinoJson@7.4.2
+
+      - name: Compile ESP32-S3 firmware with production flash settings
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,FlashFreq=80,PSRAM=opi,PartitionScheme=custom,CPUFreq=240 \
+            firmware/LyrionJarvis
+
       - name: Package the known-good pretrained model
         run: |
           cp models/base/lyrion_x_q4.bin output/lyrion-jarvis-q4.bin

@@ -118,6 +118,8 @@ float* oso_forward(OsoModel* m, int token, int pos);
 
 typedef struct {
     uint64_t forward_us;
+    uint64_t tokenize_us;
+    uint64_t sample_us;
     uint64_t quant_us;
     uint64_t matmul_us;
     uint32_t forward_calls;

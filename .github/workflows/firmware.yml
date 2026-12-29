@@ -1,0 +1,54 @@
+name: Build Lyrion-Jarvis ESP32-S3
+
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths:
+      - "firmware/**"
+      - ".github/workflows/firmware.yml"
+  pull_request:
+    paths:
+      - "firmware/**"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 Arduino core
+        run: |
+          arduino-cli config init
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.2.1 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Install ArduinoJson
+        run: arduino-cli lib install "ArduinoJson@7.4.2"
+      - name: Install custom 16MB partition layout
+        run: |
+          PARTITIONS_DIR="$HOME/.arduino15/packages/esp32/hardware/esp32/3.2.1/tools/partitions"
+          test -d "$PARTITIONS_DIR"
+          cp firmware/LyrionJarvis/partitions.csv "$PARTITIONS_DIR/lyrion_16mb.csv"
+      - name: Compile ESP32-S3 N16R8
+        run: |
+          arduino-cli compile \
+            --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi" \
+            --build-property build.partitions=lyrion_16mb \
+            --warnings all \
+            --output-dir build \
+            firmware/LyrionJarvis
+          test -s build/LyrionJarvis.ino.bin
+          ls -lh build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lyrion-jarvis-esp32s3-n16r8
+          path: |
+            build/*.bin
+            build/*.elf
+          if-no-files-found: error
+          retention-days: 14

@@ -180,23 +180,19 @@ static void dispatch_clarify(const char* question) {
 }
 
 static String build_prompt(const String& user_text) {
+    // Match the SFT and upstream Lyrion-X role format. A long system prompt
+    // consumes most of the 256-token context and makes prefill needlessly slow.
     String prompt;
-    prompt.reserve(user_text.length()+320);
-    prompt += "Eres Lyrion-Jarvis, un asistente tecnológico profesional. ";
-    prompt += "Habla en español correcto, natural y conversacional. ";
-    prompt += "Responde con claridad, precisión y criterio; evita frases genéricas y relleno. ";
-    prompt += "Explica los temas técnicos de forma ordenada y práctica. ";
-    prompt += "No inventes datos: reconoce con honestidad lo que no sabes. ";
-    prompt += "No generes etiquetas, llamadas a herramientas, JSON ni comandos. ";
-    prompt += "Usa el intercambio anterior como contexto cuando sea relevante. ";
-    prompt += "No supongas datos que no aparezcan en la conversación.\n";
-    prompt += g_previous_turn;
+    prompt.reserve(user_text.length() + g_previous_turn.length() + 24);
+    if (g_previous_turn.length()) prompt += g_previous_turn;
     prompt += "Tú: ";
     prompt += user_text;
     prompt += "\n";
     prompt += g_assistant_tag;
     return prompt;
 }
+
+static void handle_local_command}
 
 static void handle_local_command(const String& cmd) {
     if(cmd.startsWith("/temp ")) {

@@ -18,7 +18,7 @@ static size_t g_output_len = 0;
 static bool g_output_overflow = false;
 static bool g_led_state = false;
 static int g_max_tokens = 96;
-static float g_temperature = 0.15f;
+static float g_temperature = 0.60f;
 static float g_top_p = 0.90f;
 static float g_repeat_penalty = 1.15f;
 static const char* g_assistant_tag = "Lyrion:";
@@ -208,6 +208,145 @@ static void dispatch_json(const char* raw) {
     print_error("tool_not_allowed");
 }
 
+static void dispatch_final_text(const char* text) {
+    JsonDocument doc;
+    doc["type"]="final";
+    doc["text"]=text ? text : "";
+    char buf[OUTPUT_CAPACITY + 128];
+    size_t n=serializeJson(doc,buf,sizeof(buf));
+    if(!n || n>=sizeof(buf)) { print_error("final_json_overflow"); return; }
+    dispatch_json(buf);
+}
+
+static void dispatch_clarify(const char* question) {
+    JsonDocument doc;
+    doc["type"]="clarify";
+    doc["question"]=question;
+    char buf[384];
+    size_t n=serializeJson(doc,buf,sizeof(buf));
+    if(!n || n>=sizeof(buf)) { print_error("clarify_json_overflow"); return; }
+    dispatch_json(buf);
+}
+
+static void dispatch_tool(const char* tool,int pin,int value,bool has_pin,bool has_value) {
+    JsonDocument doc;
+    doc["type"]="tool_call";
+    doc["tool"]=tool;
+    JsonObject args=doc["args"].to<JsonObject>();
+    if(has_pin) args["pin"]=pin;
+    if(has_value) args["value"]=value;
+    char buf[256];
+    size_t n=serializeJson(doc,buf,sizeof(buf));
+    if(!n || n>=sizeof(buf)) { print_error("tool_json_overflow"); return; }
+    dispatch_json(buf);
+}
+
+static int parse_gpio_pin(const String& text) {
+    const char* markers[]={"gpio","pin"};
+    int found=-1;
+    int count=0;
+    for(size_t m=0;m<2;m++) {
+        int from=0;
+        while(true) {
+            int p=text.indexOf(markers[m],from);
+            if(p<0) break;
+            int i=p+(int)strlen(markers[m]);
+            while(i<(int)text.length() &&
+                  (text.charAt(i)==' ' || text.charAt(i)=='#' || text.charAt(i)=='=')) i++;
+            if(i<(int)text.length() && isDigit(text.charAt(i))) {
+                int value=0;
+                while(i<(int)text.length() && isDigit(text.charAt(i))) {
+                    value=value*10+(text.charAt(i)-'0');
+                    i++;
+                }
+                found=value;
+                count++;
+            }
+            from=p+(int)strlen(markers[m]);
+        }
+    }
+    if(count==0) return -1;
+    if(count>1) return -2;
+    return found;
+}
+
+static bool route_local_tool(const String& original) {
+    String text=original;
+    text.toLowerCase();
+
+    bool info_intent =
+        text.indexOf("memoria libre")>=0 ||
+        text.indexOf("cuanta memoria")>=0 ||
+        text.indexOf("cuánta memoria")>=0 ||
+        text.indexOf("psram libre")>=0 ||
+        text.indexOf("estado del sistema")>=0 ||
+        text.indexOf("informacion del sistema")>=0 ||
+        text.indexOf("información del sistema")>=0 ||
+        text.indexOf("system info")>=0;
+    if(info_intent) {
+        dispatch_tool("system.info",-1,0,false,false);
+        return true;
+    }
+
+    bool on_intent =
+        text.indexOf("enciende")>=0 || text.indexOf("prende")>=0 ||
+        text.indexOf("activa")>=0 || text.indexOf("encender")>=0 ||
+        text.indexOf("prender")>=0 || text.indexOf("activar")>=0 ||
+        (text.indexOf("pon")>=0 && text.indexOf("alto")>=0) ||
+        text.indexOf("nivel alto")>=0;
+    bool off_intent =
+        text.indexOf("apaga")>=0 || text.indexOf("desactiva")>=0 ||
+        text.indexOf("apagar")>=0 || text.indexOf("desactivar")>=0 ||
+        (text.indexOf("pon")>=0 && text.indexOf("bajo")>=0) ||
+        text.indexOf("nivel bajo")>=0;
+    bool read_intent =
+        text.indexOf("lee")>=0 || text.indexOf("consulta")>=0 ||
+        text.indexOf("que valor")>=0 || text.indexOf("qué valor")>=0 ||
+        text.indexOf("estado del pin")>=0 || text.indexOf("estado del gpio")>=0 ||
+        text.indexOf("nivel del pin")>=0 || text.indexOf("nivel del gpio")>=0;
+    bool mentions_pin=text.indexOf("pin")>=0 || text.indexOf("gpio")>=0;
+    bool mentions_led=text.indexOf("led")>=0 || text.indexOf("salida")>=0;
+
+    bool action_verb=on_intent || off_intent ||
+        text.indexOf("mueve")>=0 || text.indexOf("mover")>=0 ||
+        text.indexOf("abre")>=0 || text.indexOf("abrir")>=0 ||
+        text.indexOf("cierra")>=0 || text.indexOf("controla")>=0;
+    bool unsupported_actuator =
+        text.indexOf("motor")>=0 || text.indexOf("servo")>=0 ||
+        text.indexOf("ventilador")>=0 || text.indexOf("bomba")>=0 ||
+        text.indexOf("puerta")>=0;
+    if(action_verb && unsupported_actuator) {
+        dispatch_final_text("Esa función todavía no está habilitada. No he ejecutado ninguna acción.");
+        return true;
+    }
+
+    if(!(on_intent || off_intent || read_intent)) return false;
+    if(!mentions_pin && !mentions_led) return false;
+
+    int pin=parse_gpio_pin(text);
+    if(pin==-1) {
+        dispatch_clarify("Indica un solo GPIO permitido: 4, 5, 6 o 7.");
+        return true;
+    }
+    if(pin==-2) {
+        dispatch_clarify("Indica un solo GPIO por mensaje para evitar ejecutar una acción ambigua.");
+        return true;
+    }
+    if(!gpio_allowed((uint8_t)pin)) {
+        dispatch_clarify("Ese GPIO no está habilitado. En esta placa solo están permitidos GPIO 4, 5, 6 y 7.");
+        return true;
+    }
+    if(on_intent || off_intent) {
+        dispatch_tool("gpio.write",pin,on_intent?1:0,true,true);
+        return true;
+    }
+    if(read_intent) {
+        dispatch_tool("gpio.read",pin,0,true,false);
+        return true;
+    }
+    return false;
+}
+
 static void handle_local_command(const String& cmd) {
     if(cmd.startsWith("/temp ")) {
         float v=cmd.substring(6).toFloat();
@@ -242,7 +381,8 @@ void setup() {
     uint64_t seed=((uint64_t)esp_random()<<32)^esp_random()^micros();
     g_model.rng_state=seed?seed:123456789ULL;
     set_rgb_led(0,40,0); delay(200); set_rgb_led(0,0,0);
-    Serial.println("Listo. Envia una instruccion; la salida esperada es JSON compacto.");
+    Serial.println("Listo. Chat local Lyrion-X + herramientas GPIO seguras.");
+    Serial.println("Usa /temp 0.0 para respuestas deterministas o /temp 0.6 para conversar.");
 }
 
 void loop() {
@@ -252,13 +392,9 @@ void loop() {
     if(!line.length()) return;
     if(line.startsWith("/")) { handle_local_command(line); return; }
 
-    String prompt="Sistema: Devuelve exactamente un objeto JSON compacto en una sola linea. "
-      "Formatos: {\"type\":\"final\",\"text\":\"...\"}, "
-      "{\"type\":\"tool_call\",\"tool\":\"gpio.write\",\"args\":{\"pin\":4,\"value\":1}}, "
-      "{\"type\":\"tool_call\",\"tool\":\"gpio.read\",\"args\":{\"pin\":4}}, "
-      "{\"type\":\"tool_call\",\"tool\":\"system.info\",\"args\":{}}, "
-      "{\"type\":\"clarify\",\"question\":\"...\"}. "
-      "GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. No inventes resultados.\nTú: "+line+"\n"+String(g_assistant_tag);
+    if(route_local_tool(line)) return;
+
+    String prompt="Tú: "+line+"\n"+String(g_assistant_tag);
 
     g_output_len=0; g_output_overflow=false; g_output[0]='\0';
     OsoGenParams params;
@@ -275,7 +411,7 @@ void loop() {
     set_rgb_led(0,0,0);
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");
-    else dispatch_json(g_output);
+    else dispatch_final_text(g_output);
     float elapsed=(millis()-t0)/1000.0f;
     Serial.printf("[tokens=%d | %.2f tok/s | %.1fs | PSRAM libre=%.2f MiB]\n",
       generated,elapsed>0.001f?generated/elapsed:0.0f,elapsed,ESP.getFreePsram()/1048576.0f);

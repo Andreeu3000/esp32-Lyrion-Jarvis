@@ -54,6 +54,17 @@ void oso_free(void* ptr) {
     if (ptr) free(ptr);
 }
 
+static uint32_t vocab_hash(const char* text, size_t len) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; ++i) {
+        h ^= (uint8_t)text[i];
+        h *= 16777619u;
+    }
+    h ^= (uint32_t)len;
+    h *= 16777619u;
+    return h;
+}
+
 void oso_perf_reset(void) {
     memset(&g_perf_stats, 0, sizeof(g_perf_stats));
 }
@@ -365,6 +376,37 @@ bool oso_init_from_buffer(OsoModel* m, uint8_t* raw_blob, size_t blob_size) {
         }
     }
 
+    // Build a compact open-addressed vocabulary index once at load time.
+    // The model uses 2048 entries; uint16_t IDs save scarce internal SRAM.
+    if (V >= 0xFFFFu) return false;
+    uint32_t hash_cap = 1;
+    while (hash_cap < V * 2u) hash_cap <<= 1;
+    m->vocab_hash_capacity = hash_cap;
+    m->vocab_hash_slots = (uint16_t*)oso_alloc_internal((size_t)hash_cap * sizeof(uint16_t));
+    if (!m->vocab_hash_slots) return false;
+    for (uint32_t i = 0; i < hash_cap; ++i) m->vocab_hash_slots[i] = 0xFFFFu;
+    for (uint32_t id = 0; id < V; ++id) {
+        const OsoToken* tok = &m->vocab[id];
+        uint32_t slot = vocab_hash(tok->text, tok->len) & (hash_cap - 1u);
+        while (m->vocab_hash_slots[slot] != 0xFFFFu) {
+            uint16_t prev = m->vocab_hash_slots[slot];
+            const OsoToken* old = &m->vocab[prev];
+            if (old->len == tok->len && memcmp(old->text, tok->text, tok->len) == 0) break;
+            slot = (slot + 1u) & (hash_cap - 1u);
+        }
+        // Keep the lowest ID if duplicate token strings exist.
+        if (m->vocab_hash_slots[slot] == 0xFFFFu) m->vocab_hash_slots[slot] = (uint16_t)id;
+    }
+    for (uint32_t id = 0; id < V; ++id)
+        if (m->vocab[id].type == 4 && m->vocab[id].len) m->special_token_count++;
+    if (m->special_token_count) {
+        m->special_token_ids = (uint16_t*)oso_alloc_internal((size_t)m->special_token_count * sizeof(uint16_t));
+        if (!m->special_token_ids) return false;
+        uint32_t at = 0;
+        for (uint32_t id = 0; id < V; ++id)
+            if (m->vocab[id].type == 4 && m->vocab[id].len) m->special_token_ids[at++] = (uint16_t)id;
+    }
+
     // 2. Map weight pointers (copy F32 norms into an aligned buffer for Xtensa)
     size_t norm_total_floats = (size_t)(2 * L + 1) * D;
     m->norm_weights_buf = (float*)oso_alloc_internal(norm_total_floats * sizeof(float));
@@ -456,6 +498,8 @@ void oso_destroy(OsoModel* m) {
     if (!m) return;
     oso_free(m->vocab);
     oso_free(m->vocab_strings);
+    oso_free(m->vocab_hash_slots);
+    oso_free(m->special_token_ids);
     oso_free(m->norm_weights_buf);
     oso_free(m->layers);
     oso_free(m->x);
@@ -616,13 +660,20 @@ float* oso_forward(OsoModel* m, int token, int pos) {
 // SentencePiece BPE Tokenizer
 // ---------------------------------------------------------------------------
 static int vocab_lookup(const OsoModel* m, const char* str, size_t len) {
-    for (uint32_t i = 0; i < m->cfg.vocab_size; i++) {
-        if (m->vocab[i].len == len && memcmp(m->vocab[i].text, str, len) == 0) {
-            return (int)i;
-        }
+    if (!m || !str || !m->vocab_hash_slots || !m->vocab_hash_capacity) return -1;
+    uint32_t mask = m->vocab_hash_capacity - 1u;
+    uint32_t slot = vocab_hash(str, len) & mask;
+    for (uint32_t probes = 0; probes < m->vocab_hash_capacity; ++probes) {
+        uint16_t id = m->vocab_hash_slots[slot];
+        if (id == 0xFFFFu) return -1;
+        const OsoToken* tok = &m->vocab[id];
+        if (tok->len == len && memcmp(tok->text, str, len) == 0) return (int)id;
+        slot = (slot + 1u) & mask;
     }
     return -1;
 }
+
+static int oso_encode_segment}
 
 static int oso_encode_segment(const OsoModel* m, const char* text, size_t in_len,
                               int* out_tokens, int max_tokens) {
@@ -734,8 +785,8 @@ int oso_encode(const OsoModel* m, const char* text, int add_bos, int* out_tokens
         // Check for user-defined special tokens (type == 4, e.g. "Tú:", "Lyrion:")
         int best_sp = -1;
         size_t best_sp_len = 0;
-        for (uint32_t tid = 0; tid < m->cfg.vocab_size; tid++) {
-            if (m->vocab[tid].type != 4 || m->vocab[tid].len == 0) continue;
+        for (uint32_t si = 0; si < m->special_token_count; ++si) {
+            uint32_t tid = m->special_token_ids[si];
             size_t tlen = m->vocab[tid].len;
             if (i + tlen <= in_len && tlen > best_sp_len &&
                 memcmp(text + i, m->vocab[tid].text, tlen) == 0) {

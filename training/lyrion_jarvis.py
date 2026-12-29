@@ -166,7 +166,9 @@ def train(a):
     for n in range(a.sft_steps):
         batch=random.choices(rows,k=a.batch_size); xx=torch.zeros((a.batch_size,cfg.seq_len),dtype=torch.long); yy=torch.full_like(xx,-100)
         for i,r in enumerate(batch):
-            p=tok.encode(r["prompt"]); z=tok.encode(r["completion"]+"\n"); seq=(p+z)[:cfg.seq_len+1]
+            p=tok.encode(r["prompt"]); z=tok.encode(r["completion"]+"\n")[:cfg.seq_len]
+            prompt_budget=max(0,cfg.seq_len+1-len(z)); p=p[-prompt_budget:] if prompt_budget else []
+            seq=(p+z)[:cfg.seq_len+1]
             cut=min(len(p),len(seq)-1); inp=seq[:-1]; tgt=[-100]*max(0,cut-1)+seq[cut:]
             k=min(len(inp),cfg.seq_len); xx[i,:k]=torch.tensor(inp[:k]); yy[i,:k]=torch.tensor(tgt[:k])
         xx=xx.to(device); yy=yy.to(device); loss=F.cross_entropy(model(xx).reshape(-1,cfg.vocab_size),yy.reshape(-1),ignore_index=-100)

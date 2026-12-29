@@ -42,6 +42,7 @@ class ByteBPE:
     def train(cls,texts,size):
         entries=[{"text":s,"score":0.0,"type":3} for s in SPECIAL]
         entries += [{"text":f"<0x{b:02X}>","score":0.0,"type":6} for b in range(256)]
+        entries += [{"text":r,"score":0.0,"type":4} for r in ROLES]
         words=[]; chars=collections.Counter()
         for text in texts:
             for special,part in split_roles(text):
@@ -145,7 +146,13 @@ def train(a):
     if a.resume and ck.exists():
         state=torch.load(ck,map_location=device,weights_only=False); model.load_state_dict(state["model"]); opt.load_state_dict(state["optimizer"]); step=state["step"]
     model.train()
-    chunks=[tok.encode(t) for t in texts]; chunks=[x[:cfg.seq_len+1] for x in chunks if len(x)>1]
+    chunks=[]
+    for text in texts:
+        ids=tok.encode(text)
+        for start in range(0,max(1,len(ids)-1),max(1,cfg.seq_len//2)):
+            part=ids[start:start+cfg.seq_len+1]
+            if len(part)>1: chunks.append(part)
+    if not chunks: raise SystemExit("Corpus sin secuencias entrenables")
     for n in range(a.pretrain_steps):
         xx=torch.zeros((a.batch_size,cfg.seq_len),dtype=torch.long); yy=torch.full_like(xx,-100)
         for i in range(a.batch_size):

@@ -3,6 +3,7 @@ name: Build Lyrion-Jarvis firmware
 on:
   push:
     branches:
+      - main
       - feature/jarvis-conversation-sft-internal-ram
   pull_request:
     branches:

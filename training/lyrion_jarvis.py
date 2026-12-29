@@ -203,9 +203,26 @@ def export():
         for n in ("wq","wk","wv","wo"): q(k+n+".weight")
         norm(k+"ffn_norm.weight")
         for n in ("w_gate","w_up","w_down"): q(k+n+".weight")
+    # Verify the tokenizer contract expected by oso_encode().
+    if len(tok.byte_ids)!=256 or "Tú:" not in tok.special_ids or "Lyrion:" not in tok.special_ids:
+        raise ValueError("Tokenizer must contain all 256 byte tokens and both role tokens (type=4)")
+    if any(e["type"] not in (1,3,4,6) for e in tok.entries):
+        raise ValueError("Unsupported tokenizer token type")
+    if c.dim%32 or c.hidden_dim%32 or c.dim%c.n_heads or c.n_heads%c.n_kv_heads:
+        raise ValueError("Architecture dimensions are incompatible with Q4/GQA runtime")
     total=64+len(p); h=struct.pack("<12I2f2I",MAGIC,1,c.vocab_size,c.dim,c.hidden_dim,c.n_layers,c.n_heads,c.n_kv_heads,c.seq_len,c.bos_id,c.eos_id,32,c.rms_norm_eps,c.rope_freq_base,1,total)
     assert len(h)==64
     path=OUT/"lyrion-jarvis-q4.bin"; path.write_bytes(h+p)
+    # Recompute exact payload size using oso_init_from_buffer's parser order.
+    kv_dim=c.dim*c.n_kv_heads//c.n_heads
+    q4=lambda n: (n//32)*18
+    expected=64+sum(6+len(e["text"].encode("utf-8")) for e in tok.entries)
+    expected+=q4(c.vocab_size*c.dim)+4*c.dim+q4(c.vocab_size*c.dim)
+    for _ in range(c.n_layers):
+        expected+=4*c.dim+q4(c.dim*c.dim)+2*q4(kv_dim*c.dim)+q4(c.dim*c.dim)+4*c.dim
+        expected+=2*q4(c.hidden_dim*c.dim)+q4(c.dim*c.hidden_dim)
+    if expected!=path.stat().st_size or total!=expected:
+        raise ValueError(f"Binary layout mismatch: expected {expected}, wrote {path.stat().st_size}")
     print(f"{path}: {path.stat().st_size:,} bytes; config={asdict(c)}")
 
 def main():

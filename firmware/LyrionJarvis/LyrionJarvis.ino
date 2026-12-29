@@ -306,18 +306,14 @@ static bool execute_model_tool_tag(const char* output,const String& user_text) {
 
 static String build_prompt(const String& user_text) {
     String prompt;
-    prompt.reserve(user_text.length()+256);
-    prompt += "Habla en español natural y claro. Responde directo y no inventes. ";
-    prompt += "Si corresponde una acción, responde solo con una etiqueta disponible: ";
-    const size_t count=sizeof(g_tool_tags)/sizeof(g_tool_tags[0]);
-    bool first=true;
-    for(size_t i=0;i<count;i++) {
-        if(!g_tool_tags[i].enabled || !g_tool_tags[i].tag) continue;
-        if(!first) prompt += ", ";
-        prompt += g_tool_tags[i].tag;
-        first=false;
-    }
-    prompt += ". No uses etiquetas si no corresponde.\nTú: ";
+    prompt.reserve(user_text.length()+320);
+    prompt += "Eres Lyrion-Jarvis, un asistente tecnologico profesional. ";
+    prompt += "Habla en espanol correcto, natural y conversacional. ";
+    prompt += "Responde con claridad, precision y criterio; evita frases genericas y relleno. ";
+    prompt += "Explica los temas tecnicos de forma ordenada y practica. ";
+    prompt += "No inventes datos: reconoce con honestidad lo que no sabes. ";
+    prompt += "No generes etiquetas, llamadas a herramientas, JSON ni comandos. ";
+    prompt += "Mantén la continuidad usando el contexto disponible.\nTú: ";
     prompt += user_text;
     prompt += "\n";
     prompt += g_assistant_tag;
@@ -479,7 +475,7 @@ void setup() {
     uint64_t seed=((uint64_t)esp_random()<<32)^esp_random()^micros();
     g_model.rng_state=seed?seed:123456789ULL;
     set_rgb_led(0,40,0); delay(200); set_rgb_led(0,0,0);
-    Serial.println("Listo. Chat local Lyrion-X + herramientas GPIO seguras.");
+    Serial.println("Listo. Lyrion-Jarvis conversacional local, sin herramientas.");
     Serial.println("Perfil corto: /temp 0.25 | /max 48. Usa /temp 0.0 para greedy.");
 }
 
@@ -489,8 +485,6 @@ void loop() {
     line.trim();
     if(!line.length()) return;
     if(line.startsWith("/")) { handle_local_command(line); return; }
-
-    if(route_local_tool(line)) return;
 
     String prompt=build_prompt(line);
 
@@ -509,7 +503,7 @@ void loop() {
     set_rgb_led(0,0,0);
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");
-    else if(!execute_model_tool_tag(g_output,line)) dispatch_final_text(g_output);
+    else dispatch_final_text(g_output);
     float elapsed=(millis()-t0)/1000.0f;
     Serial.printf("[tokens=%d | %.2f tok/s | %.1fs | PSRAM libre=%.2f MiB]\n",
       generated,elapsed>0.001f?generated/elapsed:0.0f,elapsed,ESP.getFreePsram()/1048576.0f);

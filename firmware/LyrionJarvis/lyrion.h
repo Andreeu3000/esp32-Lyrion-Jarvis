@@ -80,7 +80,7 @@ typedef struct {
     OsoBlockQ4_0*    output_weight;
     OsoLayerWeights* layers;
 
-    // Runtime state & KV cache (allocated in PSRAM)
+    // Runtime scratch prefers internal SRAM; the large KV cache remains in PSRAM.
     float*       x;
     float*       xb;
     float*       xb2;
@@ -101,7 +101,7 @@ typedef struct {
     uint64_t rng_state;
 } OsoModel;
 
-// Allocate using ps_malloc on ESP32, malloc on PC
+// Allocate general large buffers in PSRAM on ESP32, malloc on PC.
 void* oso_alloc(size_t bytes);
 void  oso_free(void* ptr);
 

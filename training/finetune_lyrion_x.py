@@ -205,6 +205,16 @@ def main():
     torch.set_num_threads(args.threads)
 
     model, cfg, tok = load_osob_q4(args.base_bin)
+    OUT.mkdir(parents=True, exist_ok=True)
+    roundtrip_path = OUT / "base-roundtrip.bin"
+    export_osob(model, cfg, tok, roundtrip_path)
+    original = Path(args.base_bin).read_bytes()
+    roundtrip = roundtrip_path.read_bytes()
+    if roundtrip != original:
+        first = next((i for i, (a, b) in enumerate(zip(original, roundtrip)) if a != b), min(len(original), len(roundtrip)))
+        raise ValueError(f"Q4 import/export is not lossless: original={len(original)} roundtrip={len(roundtrip)} first_diff={first}")
+    print("[roundtrip] base Lyrion-X Q4_0 reproduced byte-for-byte", flush=True)
+    roundtrip_path.unlink()
     rows_path = Path("datasets/sft/tools.jsonl")
     rows = [json.loads(line) for line in rows_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     if len(rows) < 40:

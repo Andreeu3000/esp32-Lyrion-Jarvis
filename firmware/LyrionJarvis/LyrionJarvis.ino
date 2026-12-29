@@ -24,6 +24,7 @@ static float g_temperature = 0.25f;
 static float g_top_p = 0.85f;
 static float g_repeat_penalty = 1.08f;
 static const char* g_assistant_tag = "Lyrion:";
+static String g_previous_turn; // último intercambio para continuidad conversacional
 
 // EDITA esta tabla para añadir o cambiar acciones sin tocar el motor C++.
 // action: 1 = escribir GPIO, 2 = leer GPIO, 3 = información del sistema.
@@ -313,7 +314,10 @@ static String build_prompt(const String& user_text) {
     prompt += "Explica los temas tecnicos de forma ordenada y práctica. ";
     prompt += "No inventes datos: reconoce con honestidad lo que no sabes. ";
     prompt += "No generes etiquetas, llamadas a herramientas, JSON ni comandos. ";
-    prompt += "Mantén la continuidad usando el contexto disponible.\nTú: ";
+    prompt += "Usa el intercambio anterior como contexto cuando sea relevante. ";
+    prompt += "No supongas datos que no aparezcan en la conversación.\n";
+    prompt += g_previous_turn;
+    prompt += "Tú: ";
     prompt += user_text;
     prompt += "\n";
     prompt += g_assistant_tag;
@@ -450,6 +454,9 @@ static void handle_local_command(const String& cmd) {
     } else if(cmd=="/chat") {
         g_temperature=0.25f; g_max_tokens=48; g_repeat_penalty=1.08f;
         Serial.println("[config] modo conversacion: temp=0.25 max_tokens=48");
+    } else if(cmd=="/reset") {
+        g_previous_turn="";
+        Serial.println("[chat] contexto borrado");
     } else if(cmd=="/info") {
         print_memory_info();
         if(g_model_ready) Serial.printf("dim=%u hidden=%u layers=%u heads=%u/%u seq=%u vocab=%u\n",
@@ -457,7 +464,7 @@ static void handle_local_command(const String& cmd) {
             (unsigned)g_model.cfg.n_layers,(unsigned)g_model.cfg.n_heads,
             (unsigned)g_model.cfg.n_kv_heads,(unsigned)g_model.cfg.seq_len,
             (unsigned)g_model.cfg.vocab_size);
-    } else Serial.println("[comandos] /fast | /chat | /temp <0..2> | /rep <1..2> | /max <8..96> | /info");
+    } else Serial.println("[comandos] /fast | /chat | /temp <0..2> | /rep <1..2> | /max <8..96> | /reset | /info");
 }
 
 void setup() {
@@ -503,7 +510,15 @@ void loop() {
     set_rgb_led(0,0,0);
     if(status!=0 || g_output_overflow || !g_output_len)
         print_error(g_output_overflow?"output_too_long":"generation_failed");
-    else dispatch_final_text(g_output);
+    else {
+        String remembered_user=line;
+        String remembered_reply=g_output;
+        if(remembered_user.length()>80) remembered_user=remembered_user.substring(0,80);
+        if(remembered_reply.length()>120)
+            remembered_reply=remembered_reply.substring(remembered_reply.length()-120);
+        g_previous_turn="Tú: "+remembered_user+"\nLyrion: "+remembered_reply+"\n";
+        dispatch_final_text(g_output);
+    }
     float elapsed=(millis()-t0)/1000.0f;
     Serial.printf("[tokens=%d | %.2f tok/s | %.1fs | PSRAM libre=%.2f MiB]\n",
       generated,elapsed>0.001f?generated/elapsed:0.0f,elapsed,ESP.getFreePsram()/1048576.0f);

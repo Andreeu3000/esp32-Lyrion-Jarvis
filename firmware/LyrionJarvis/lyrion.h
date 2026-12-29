@@ -116,6 +116,18 @@ int  oso_decode_token(const OsoModel* m, int token_id, char* out_buf, int buf_si
 // Forward pass for one token at position `pos`
 float* oso_forward(OsoModel* m, int token, int pos);
 
+typedef struct {
+    uint64_t forward_us;
+    uint64_t quant_us;
+    uint64_t matmul_us;
+    uint32_t forward_calls;
+    uint32_t matmul_calls;
+} OsoPerfStats;
+
+// Reset and read inference timing counters (ESP32-S3 runtime).
+void oso_perf_reset(void);
+void oso_perf_get(OsoPerfStats* out);
+
 // Sampling
 int oso_sample(OsoModel* m, float* logits, const int* history, int history_len,
                float temperature, float top_p, float repeat_penalty);

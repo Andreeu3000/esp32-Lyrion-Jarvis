@@ -1,44 +1,33 @@
 # Entrenamiento de Lyrion-Jarvis desde cero
 
-Este pipeline inicializa todos los pesos aleatoriamente. No carga ni reutiliza pesos de Lyrion-X, OSOB ni otro checkpoint externo.
+Todos los pesos se inicializan aleatoriamente. No se importan checkpoints ni pesos de Lyrion-X, OSOB u otro modelo.
 
 ## Arquitectura
 
-- Transformer causal tipo Llama: RMSNorm, RoPE intercalado, GQA y SwiGLU.
-- 8 capas, dimensión 256, FFN 768, 8 cabezas / 2 KV heads.
-- Contexto inicial de 128 tokens.
-- BPE de hasta 2048 entradas con byte fallback UTF-8.
-- Exportación al OsoHeader de 64 bytes y bloques Q4_0 del runtime C++.
-
-La configuración busca ajustarse al ESP32-S3 N16R8. El tamaño se mide al exportar y debe caber en la partición de 8 MiB. La carga y paridad todavía deben probarse físicamente.
+Transformer causal con RMSNorm, RoPE intercalado, GQA y SwiGLU. Configuración inicial: 8 capas, dimensión 256, FFN 768, 8 cabezas y 2 KV heads; contexto de 128 tokens y vocabulario BPE de hasta 2048 entradas. Los tokens byte fallback cubren los 256 bytes y \`Tú:\` / \`Lyrion:\` son tokens especiales type=4.
 
 ## Datos
 
-- Añade texto español UTF-8 a datasets/pretrain/*.txt.
-- Ejecuta python training/generate_sft.py para crear ejemplos semilla.
-- Revisa y amplía datasets/sft/tools.jsonl con conversaciones variadas y ejemplos correctos de herramientas.
-- No incluyas datos privados ni credenciales.
+Añade texto español UTF-8 a \`datasets/pretrain/*.txt\`. Ejecuta \`python training/generate_sft.py\` y revisa/amplía \`datasets/sft/tools.jsonl\`.
 
-El corpus incluido es una semilla técnica, no basta para enseñar español general ni producir un asistente competente. Más pasos no compensan datos pobres.
+El corpus incluido es solo una semilla técnica. No basta para aprender español general ni producir un asistente competente. Para eso se necesita un corpus amplio, diverso, deduplicado y con licencia compatible, además de evaluación humana.
 
-## Entrenamiento
+## Entrenar y exportar
 
-Instala training/requirements.txt y ejecuta:
+\`\`\`bash
+python -m pip install -r training/requirements.txt
+python training/generate_sft.py
+python -m unittest discover -s training/tests -v
+python training/lyrion_jarvis.py train --pretrain-steps 1000 --sft-steps 300 --batch-size 4
+python training/lyrion_jarvis.py export
+\`\`\`
 
-    python training/generate_sft.py
-    python training/lyrion_jarvis.py train --pretrain-steps 1000 --sft-steps 300 --batch-size 4
-    python training/lyrion_jarvis.py export
+Se guardan checkpoints y modelo en \`output/\`. Para reanudar, añade \`--resume\`. GitHub Actions estándar usa CPU, no GPU dedicada.
 
-Se guardan output/checkpoint.pt, output/model.pt, output/tokenizer.json y output/lyrion-jarvis-q4.bin. Para reanudar, añade --resume.
+## Formato binario
 
-## GitHub Actions
+El exportador escribe el header little-endian de 64 bytes, tokenizer (float32 score, uint8 type, uint8 len, UTF-8), embeddings Q4_0, output norm F32, LM head Q4_0 y matrices por capa en el orden de \`oso_init_from_buffer\`. Q4_0 usa bloques de 32 pesos, escala FP16 y 16 bytes empaquetados. El header usa flags=1 para el prefijo SentencePiece \`▁\`.
 
-En Actions ejecuta el workflow Train Lyrion-Jarvis from scratch. El runner estándar usa CPU, no una GPU dedicada. El BIN se publica como artefacto de esa ejecución.
+## Validación pendiente
 
-Para un entrenamiento serio hay que incorporar un corpus español amplio, diverso y con licencia compatible. La primera ejecución valida el pipeline, no certifica calidad conversacional.
-
-## Formato
-
-El exportador escribe el header little-endian de 64 bytes, entradas tokenizer (float32 score, uint8 type, uint8 len y UTF-8), embeddings Q4_0, normas F32, LM head Q4_0 y pesos por capa en el orden que espera oso_init_from_buffer. Q4_0 usa bloques de 32 pesos, escala FP16 y 16 bytes empaquetados.
-
-El modelo no se considera definitivo hasta superar pruebas de paridad de tokenización, validación de JSON y carga/inferencia en el ESP32.
+Las pruebas Python cubren tokens especiales, fallback UTF-8, prioridades BPE, bloques Q4 y tamaño del header. Todavía falta la prueba de paridad exacta contra \`oso_encode\`, carga real en ESP32, tamaño final en la partición y evaluación de respuestas/herramientas. Un archivo que cumple el formato no implica que el modelo haya aprendido lenguaje.

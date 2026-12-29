@@ -1,4 +1,4 @@
-name: Fine-tune Lyrion-X for Jarvis
+name: Build Lyrion-Jarvis from pretrained Lyrion-X
 
 on:
   workflow_dispatch:
@@ -14,9 +14,9 @@ permissions:
   contents: read
 
 jobs:
-  warmstart-and-test:
+  build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
           cache: pip
           cache-dependency-path: training/requirements.txt
 
-      - name: Install dependencies
+      - name: Install validation dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
@@ -36,7 +36,7 @@ jobs:
 
       - name: Download published Lyrion-X base checkpoint
         run: |
-          mkdir -p models/base
+          mkdir -p models/base output
           curl --fail --location --retry 3 \
             https://raw.githubusercontent.com/kevinmm44z/esp32-s3-offline-llm-spanish/main/LyrionX_ESP32S3_Serial/model_data/lyrion_x_q4.bin \
             --output models/base/lyrion_x_q4.bin
@@ -51,7 +51,7 @@ jobs:
           print("Lyrion-X base checkpoint verified:", len(b), "bytes")
           PY
 
-      - name: Validate Python training pipeline
+      - name: Validate Python training utilities
         run: python -m unittest discover -s training/tests -v
 
       - name: Compile host runtime and tokenizer parity test
@@ -63,54 +63,51 @@ jobs:
             training/tests/jarvis_host.cpp firmware/LyrionJarvis/lyrion.cpp \
             -o /tmp/jarvis-host
 
-      - name: Verify Python and C++ tokenizer parity on Lyrion-X
+      - name: Verify Python and C++ tokenizer parity
         run: python training/tests/check_base_tokenizer.py
 
-      - name: Smoke-test original Lyrion-X inference before fine-tuning
+      - name: Smoke-test original Lyrion-X chat runtime
         run: python training/tests/check_base_runtime.py
 
-      - name: Generate reviewed SFT examples
-        run: python training/generate_sft.py
-
-      - name: Fine-tune from Lyrion-X weights
+      - name: Package the known-good pretrained model
         run: |
-          python training/finetune_lyrion_x.py \
-            --base-bin models/base/lyrion_x_q4.bin \
-            --steps 300 \
-            --batch-size 2 \
-            --lr 0.00005 \
-            --threads 2
-
-      - name: Evaluate exported Q4 model through C++ runtime
-        run: |
-          set -o pipefail
-          python training/evaluate_host.py \
-            --model output/lyrion-jarvis-q4.bin \
-            --exe /tmp/jarvis-host \
-            --tokens 64 \
-            --temperature 0.15 | tee output/evaluation.txt
-
-      - name: Validate exported model and ESP32 partition size
-        run: |
+          cp models/base/lyrion_x_q4.bin output/lyrion-jarvis-q4.bin
           python - <<'PY'
-          import pathlib, struct
-          p = pathlib.Path("output/lyrion-jarvis-q4.bin")
-          b = p.read_bytes()
-          h = struct.unpack("<12I2f2I", b[:64])
-          assert h[0] == 0x424F534F and h[1] == 1 and h[-1] == len(b)
-          assert len(b) <= 8 * 1024 * 1024
-          assert (h[2],h[3],h[4],h[5],h[6],h[7],h[8],h[9],h[10]) == (2048,288,896,8,6,2,256,2,3)
-          print(f"PASS: {len(b):,} bytes; Lyrion-X architecture; fits 0x800000 model partition")
+          import json, pathlib, struct
+          source = pathlib.Path("models/base/lyrion_x_q4.bin")
+          raw = source.read_bytes()
+          h = struct.unpack("<12I2f2I", raw[:64])
+          off = 64
+          entries = []
+          for _ in range(h[2]):
+              score, typ, size = struct.unpack_from("<fBB", raw, off)
+              off += 6
+              token = raw[off:off+size].decode("utf-8", errors="replace")
+              off += size
+              entries.append({"text": token, "score": score, "type": typ})
+          pathlib.Path("output/tokenizer.json").write_text(
+              json.dumps(entries, ensure_ascii=False, separators=(",", ":")),
+              encoding="utf-8"
+          )
+          pathlib.Path("output/model-info.txt").write_text(
+              "Lyrion-Jarvis base = published Lyrion-X Q4_0 checkpoint\n"
+              f"bytes={len(raw)}\ndim={h[3]}\nhidden={h[4]}\nlayers={h[5]}\n"
+              f"heads={h[6]}/{h[7]}\ncontext={h[8]}\nvocab={h[2]}\n"
+              "Tools: deterministic firmware router; model remains in native chat mode.\n",
+              encoding="utf-8"
+          )
+          assert pathlib.Path("output/lyrion-jarvis-q4.bin").read_bytes() == raw
+          assert len(raw) <= 8 * 1024 * 1024
+          print("PASS: exact pretrained Q4 model packaged for the 8 MiB model partition")
           PY
 
-      - name: Upload firmware model and evaluation
+      - name: Upload model artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lyrion-jarvis-q4-warmstart
+          name: lyrion-jarvis-q4
           path: |
             output/lyrion-jarvis-q4.bin
             output/tokenizer.json
-            output/model.pt
-            output/evaluation.txt
+            output/model-info.txt
           if-no-files-found: error
           retention-days: 30

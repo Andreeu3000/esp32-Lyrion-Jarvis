@@ -8,6 +8,7 @@ from lyrion_jarvis import ByteBPE, MAGIC
 OUT=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/"output/tokenizer-fixture.bin"
 texts=["Tú: hola, ¿cómo estás?","Lyrion: ¡bien! acción, pingüino.","mañana hay café y programación"]
 tok=ByteBPE.train(texts,512)
+OUT.parent.mkdir(parents=True,exist_ok=True)
 tok.save(OUT.with_suffix(".json"))
 V=len(tok.entries); D=32; H=32; L=1; NH=1; NKV=1; S=64
 p=bytearray()

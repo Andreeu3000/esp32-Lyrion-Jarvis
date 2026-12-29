@@ -32,6 +32,6 @@ jobs:
       - name: Compile ESP32-S3 firmware
         run: |
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,PSRAM=opi,CPUFreq=240 \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,FlashMode=dio,PSRAM=opi,CPUFreq=240,PartitionScheme=custom \
             --warnings all \
             firmware/LyrionJarvis

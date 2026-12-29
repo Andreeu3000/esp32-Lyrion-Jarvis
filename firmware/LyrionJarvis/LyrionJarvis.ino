@@ -258,7 +258,7 @@ void loop() {
       "{\"type\":\"tool_call\",\"tool\":\"gpio.read\",\"args\":{\"pin\":4}}, "
       "{\"type\":\"tool_call\",\"tool\":\"system.info\",\"args\":{}}, "
       "{\"type\":\"clarify\",\"question\":\"...\"}. "
-      "GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. No inventes resultados.\nTú: "+line+"\\n"+String(g_assistant_tag);
+      "GPIO permitidos: 4,5,6,7. No uses markdown ni texto fuera del JSON. No inventes resultados.\nTú: "+line+"\n"+String(g_assistant_tag);
 
     g_output_len=0; g_output_overflow=false; g_output[0]='\0';
     OsoGenParams params;
